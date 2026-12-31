@@ -1,21 +1,19 @@
-// Pins down place search and the region checks against the real files in data/, before geo.js moves.
-import test from 'node:test';
+// Checks place search and the region against the real files in public/data.
+import { beforeAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-import { searchPlaces, inRegion, nameAt, barangaySizes } from '../js/geo.js';
+import { estimate } from '@/lib/estimate';
+import { barangaySizes, inRegion, nameAt, searchPlaces } from '@/lib/geo';
 
-const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-vm.runInThisContext(read('vendor/topojson-client.min.js'));
-globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(read(u)) });
-const names = async (...a) => (await searchPlaces(...a)).map(p => p.name);
+beforeAll(() => { globalThis.fetch = async u => new Response(readFileSync(`public${u}`)); });
+const names = async (...a: Parameters<typeof searchPlaces>) => (await searchPlaces(...a)).map(p => p.name);
 
 test('search: landmarks come before barangays, accents do not matter, one letter is too few', async () => {
   assert.equal((await names('alona'))[0], 'Alona Beach'); assert.equal((await names('osmena peak'))[0], 'Osmeña Peak');
   assert.deepEqual(await names('a'), []); assert.ok((await names('san')).length <= 6);
 });
 test('search: the group\'s own places come first', async () => {
-  const own = [{ name: 'Alona house', place: 'Tawala', lat: 9.55, lng: 123.77, km: .5 }], [first] = await searchPlaces('alona', null, own);
+  const [first] = await searchPlaces('alona', null, [{ id: 'x', name: 'Alona house', place: 'Tawala', lat: 9.55, lng: 123.77, km: .5, url: '', notes: '' }]);
   assert.equal(first.name, 'Alona house'); assert.equal(first.own, true);
 });
 test('region: land and nearby water are in, Negros and open sea are out', async () => {
@@ -25,7 +23,10 @@ test('region: land and nearby water are in, Negros and open sea are out', async 
 test('a point is named after its barangay, and the sea has no name', async () => {
   assert.match(await nameAt(10.3303, 123.9067), /, Cebu City$/); assert.equal(await nameAt(9.43, 124.3), '');
 });
-test('every barangay has a middle and a radius', async () => {
-  const all = [...(await barangaySizes()).values()]; assert.ok(all.length > 2000);
-  assert.ok(all.every(b => Number.isFinite(b.lat) && Number.isFinite(b.lng) && b.r >= .25));
+test('every barangay has a radius', async () => {
+  const all = [...(await barangaySizes()).values()]; assert.ok(all.length > 2000); assert.ok(all.every(r => r >= .25));
+});
+test('an estimate that lands in the sea moves to land inside its circle', async () => {
+  const [p] = await estimate('2 km south of Alona Beach'); assert.match(p.why, /^About 2 km south of Alona Beach$/);
+  const [q] = await estimate('20 min drive north of Anda Beach'); assert.notEqual(await nameAt(q.lat, q.lng), '');
 });
