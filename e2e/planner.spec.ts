@@ -3,12 +3,12 @@ import { readFile } from 'node:fs/promises';
 
 /** Every test starts on an empty planner, offline from the outside world, and fails on any uncaught error. */
 const test = base.extend<{ page: Page }>({
-  page: async ({ page }, use) => {
+  page: async ({ page }, provide) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.route(u => u.hostname !== 'localhost', r => r.abort());
     await page.goto('/');
-    await use(page);
+    await provide(page);
     expect(errors).toEqual([]);
   },
 });

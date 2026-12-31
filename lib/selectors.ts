@@ -3,7 +3,7 @@ import { addDays, daysBetween, isDate, today, tripDays } from './dates';
 import { hasPin } from './places';
 import { dayStops } from './plan';
 import { BUILDINGS, SIZES } from './stays-data';
-import { areaRate, fits, middle, near, sizeFor, type Found, type Lodging } from './stays';
+import { areaRate, fits, middle, near, sizeFor, type Found, type Lodging, type Rate } from './stays';
 import type { OpenTrip, Point, Stay, StayQuery, Stop, Tab, TripState } from './types';
 
 /** What the visitor is looking at. `day` is a date, 'all', or '' before anyone has chosen. */
@@ -65,5 +65,7 @@ export function stayResults(S: OpenTrip, q: StayQuery) {
   const shown: Found[] = q.kind === 'saved' ? near(q, q.size, 9e3, own).list.filter(b => saved.has(b.id)) : list.filter(b => fits(b, q.kind, saved));
   return { saved, area: areaRate(q, q.size), next, reach, inside: list.length, list: shown };
 }
-/** Price for the whole group and stay. A place someone found is priced as a whole; a building by the unit. */
-export const stayTotal = (b: Lodging & { lo: number; hi: number }, q: StayQuery) => middle(b) * q.nights * (b.own ? 1 : units(q));
+/** How many nightly prices the group pays: every night, for every unit. A place someone found is priced as a whole. */
+export const nightsCharged = (b: Lodging, q: StayQuery) => q.nights * (b.own ? 1 : units(q));
+/** Price for the whole group and stay. */
+export const stayTotal = (b: Lodging & Rate, q: StayQuery) => middle(b) * nightsCharged(b, q);

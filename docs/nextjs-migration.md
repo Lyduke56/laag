@@ -1,6 +1,27 @@
 # Next.js migration plan
 
-Written 31 December 2026 against version 0.6.0. No app code has changed yet.
+Written 31 December 2026 against version 0.6.0. File names below refer to that version, kept at the tag `v0.6.0-static`.
+
+## Status
+
+| Phase | State |
+|---|---|
+| 0. Baseline and bug fixes | Done |
+| 1. Refactor in place | Folded into the port, instead of being done first on the old code |
+| 2. Next.js shell | Done |
+| 3. Screens | Done. Text, position, size and style matched the old site on 10 screens, on desktop, phone and desktop dark mode |
+| 4. Map, forms and motion | Done; old files deleted |
+| 5. Online lookup | Done |
+| 5. Shared database, sign-in, live updates | **Not started.** Needs a choice of database and an account |
+
+Decisions taken: the claude.ai version is frozen at the tag, trips are saved in the browser for now, and the site needs a
+host that runs Node.
+
+The cost: on a simulated slow phone (processor slowed 4 times, local server, median of 4 runs) the first screen takes about
+2.6 s to appear, up from 1.8 s. Moving between tabs takes about as long as before.
+
+Left behind with the claude.ai version: the shared trip, lookups by Claude and the check on its answers (`vet`), and
+restoring a half-filled form after a reload.
 
 ## Summary
 
@@ -80,8 +101,7 @@ test/
 
 ## Bugs found
 
-All three were reproduced, and none is fixed yet. Fix them before the port, each with a test, so that later differences are
-clearly port mistakes.
+All three were reproduced, then fixed before the port, each with a test.
 
 | Bug | Where | Effect |
 |---|---|---|

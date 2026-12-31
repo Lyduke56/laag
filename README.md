@@ -1,16 +1,24 @@
 # Group trip planner
 
 One page for planning a group trip in Region 7 (Cebu and Bohol): calendar, activities, budget, map and
-places to stay. Plain HTML, CSS and JavaScript modules, with no build step.
+places to stay. Built with Next.js, React and TypeScript.
 
 ## Run
 
+Needs Node 22 or newer.
+
 ```bash
-npm start      # serves the folder; opening index.html from disk will not work
-npm test       # logic tests, Node 20+
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # then: npm start
+npm test           # logic, storage and lookup tests
+npm run test:e2e   # browser tests; build first, and have Chrome installed
+npm run lint
+npm run typecheck
 ```
 
-For GitHub Pages, serve the repository root.
+Host it anywhere that runs Node. A static export would lose the online place lookup. The build downloads two fonts from
+Google and then serves them itself.
 
 ## What it does
 
@@ -32,71 +40,65 @@ turns off when the system asks for reduced motion.
 
 | Path | Holds |
 |---|---|
-| `js/logic.js` | Dates, clashes, budget, settling up, `.ics`, input cleaning. No DOM. |
-| `js/store.js` | Storage adapters |
-| `js/state.js` | Shared state and formatting helpers |
-| `js/views.js` | HTML for each tab |
-| `js/forms.js` | Dialog forms and place search |
-| `js/stays.js` | Buildings, area prices and the estimator. No DOM. |
-| `js/region.js` | The region, its landmarks and where the map opens |
-| `js/geo.js` | Map data: place search, region checks, barangay names and sizes. No DOM. |
-| `js/locate.js` | Reads a description into a spot and a radius; checks looked-up answers. No DOM. |
-| `js/lookup.js` | Online lookups: Claude on claude.ai, Photon elsewhere |
-| `js/map.js` | Leaflet map: coast, routes, pins, price tags, stickers |
-| `js/art.js` | Original drawings: stickers, banner, homes |
-| `js/motion.js` | DOM updates that keep nodes, list motion, counting numbers |
-| `js/sheet.js` | Draggable panel |
-| `js/app.js` | Events, saving, calendar dragging |
-| `js/icons.js`, `js/sample.js` | Icons, sample trip |
-| `data/` | Light coastline, 101 towns and 2,312 barangays, with boundaries |
-| `vendor/` | Leaflet 1.9.4, topojson-client 3.1.0, Lucide licence |
+| `app/` | Page shell, stylesheet, and the lookup route in `api/lookup` |
+| `components/` | `Planner.tsx` is the root; `tabs/`, `forms/` and `map/` hold the screens, dialogs and Leaflet map |
+| `hooks/` | Dragging: the phone panel and calendar activities |
+| `lib/planner.ts`, `lib/actions.ts` | What is on screen, and everything a person can do |
+| `lib/selectors.ts` | Answers worked out from the trip; no changes made |
+| `lib/store/` | Where the trip is saved |
+| `lib/dates.ts`, `plan.ts`, `money.ts`, `ics.ts`, `clean.ts` | Dates, clashes, budget and settling up, calendar files, input cleaning |
+| `lib/stays.ts`, `stays-data.ts` | Buildings, area prices and the estimator |
+| `lib/geo.ts`, `region.ts` | Map data, region checks, landmarks |
+| `lib/locate.ts`, `estimate.ts` | Reads a description into a spot and a radius |
+| `lib/lookup.ts`, `photon.ts` | Online lookup: the browser's half and the server's half |
+| `public/data/` | Light coastline, 101 towns and 2,312 barangays, with boundaries |
+| `test/`, `e2e/` | Unit tests and browser tests |
+
+The planner runs only in the browser, because the trip is stored there and the map needs a window. The server sends a
+placeholder and answers lookups.
 
 ## Look
 
 An engraved sea chart beside a quiet hotel page: pearl, celadon, wine and brass; Ibarra Real Nova for headings and
 Ysabeau Office for text; hairlines instead of boxes; one repeating shape, the arched window. Colours, type and
-page widths are the tokens at the top of `css/styles.css`. Dark mode is the same idea on bottle green.
+page widths are the tokens at the top of `app/globals.css`. Dark mode is the same idea on bottle green.
 
 ## Sharing between people
 
-On claude.ai the trip is saved in the artifact's shared database. Hosted anywhere else, it is saved
-**only in each person's browser**. To share it there, add an adapter in `js/store.js` (Supabase or
-Firebase, for example) with the same members described at the top of that file, plus sign-in and
-access rules.
+The trip is saved **only in each person's browser**. A backup file moves it to another device. To share one trip, add a
+store with the members in `lib/store/types.ts`, plus sign-in and access rules.
+
+The version that shares trips on claude.ai is kept at the git tag `v0.6.0-static`.
 
 ## Map
 
-Outside claude.ai, OpenStreetMap streets appear from zoom level 12; follow their
-[tile usage policy](https://operations.osmfoundation.org/policies/tiles/). On claude.ai outside map
-tiles are blocked, so only the shapes in `data/` draw. Distances are straight lines, and the curved
+OpenStreetMap streets appear from zoom level 12; follow their
+[tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Distances are straight lines, and the curved
 routes show the order of stops, not the road taken.
 
 The planner covers Cebu and Bohol only: search lists their places, and pins must be on their land or within
-about 12 km of it. To cover more, rebuild `data/` for the new provinces, then edit `js/region.js`.
+about 12 km of it. To cover more, rebuild `public/data/` for the new provinces, then edit `lib/region.ts`.
 
 ## Estimating a location
 
 Any place field accepts a description. Three steps, each optional:
 
-1. **The words** (`js/locate.js`, offline). Finds known landmarks, buildings, towns and barangays in the text and reads
+1. **The words** (`lib/locate.ts`, offline). Finds known landmarks, buildings, towns and barangays in the text and reads
    the words around them: "10 min walk from", "2 km north of", "between A and B", "beside", *tapad sa*, *malapit sa*.
    Each clue is a circle; circles that agree are combined. Walking counts as 75 m a minute and riding as 400 m, in a
    straight line.
-2. **Online** (`js/lookup.js`), only when someone taps "Look it up online".
-   - On claude.ai the page asks Claude, with web search, through the artifact's `sample` capability. Outside sites
-     cannot be called from there. It uses the plan of whoever taps it, and asks them first.
-   - Anywhere else it calls [Photon](https://github.com/komoot/photon), a free OpenStreetMap geocoder. The public server
-     is for light use with no promise of being up, so for more traffic run your own and change `GEOCODER`. To use Google
-     Places or Mapbox, replace the `osm` function and keep the key on a server.
+2. **Online**, only when someone taps "Look it up online". The browser asks `/api/lookup`, which asks
+   [Photon](https://github.com/komoot/photon), a free OpenStreetMap geocoder. The route accepts short text only, and allows
+   10 lookups a minute per visitor and 60 in total. Those counts are per server process, and visitors are told apart by
+   `x-forwarded-for`, so run it behind a proxy that sets that header. The public Photon server is for light use with no promise
+   of being up: for more traffic run your own and set `GEOCODER_URL`.
 3. **A tap on the map**, which always wins.
 
-Claude can get coordinates wrong even when the address is right, so `vet` compares each answer with the PSA boundary of the
-barangay it names and falls back to the middle of that barangay when they disagree. Answers with no source get a wider
-circle. `km` on a saved place is the radius of doubt; 0 means a person placed the pin.
+`km` on a saved place is the radius of doubt; 0 means a person placed the pin.
 
 ## Stay prices
 
-Airbnb and Booking.com have no open listing API, so nothing in the Stays tab is live. `js/stays.js` holds:
+Airbnb and Booking.com have no open listing API, so nothing in the Stays tab is live. `lib/stays-data.ts` holds:
 
 - 39 buildings that public pages showed for short stays, each with the price seen and its source
 - typical prices for 22 areas, from AirROI and Airbtics
