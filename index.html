@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Group trip planner</title>
+<meta name="claude:search" content="A shared trip planner for groups visiting Cebu and Bohol. People plan days on an illustrated island map, add places that are on no map by describing them and get an estimated pin, find condos and apartments with estimated nightly prices, vote on stays, use a calendar and split a peso budget. Classic modern look: engraved-style sea map, arched windows, serif headings, wine, celadon and pearl. Also: travel itinerary, barkada trip planner, Airbnb-style stay finder, location estimator, expense splitter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ibarra+Real+Nova:ital,wght@0,400..700;1,400..700&family=Ysabeau+Office:wght@400..800&display=swap">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-mode="loading">
+<div id="map" aria-label="Map of the trip"></div>
+<div id="controls"></div>
+<nav id="nav" aria-label="Views"></nav>
+<main id="sheet">
+  <button id="grab" aria-label="Resize panel"></button>
+  <header id="head"><h1>Group trip planner</h1><p>Opening your trip…</p></header>
+  <div id="view"></div>
+</main>
+<dialog id="dlg" aria-labelledby="dlgtitle"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
