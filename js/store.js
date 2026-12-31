@@ -19,7 +19,7 @@ export async function openStore(onChange, onError, onSlow) {
     if (db) return sharedStore(db, onChange, onError, () => clearTimeout(slow));
     clearTimeout(slow);
   }
-  return localStore(onChange, onError);
+  return localStore(onChange);
 }
 
 function sharedStore(db, onChange, onError, onReady) {
@@ -52,19 +52,20 @@ function sharedStore(db, onChange, onError, onReady) {
   return api;
 }
 
-function localStore(onChange, onError) {
+function localStore(onChange) {
   const KEY = 'group-trip-planner';
   let state = EMPTY();
   const load = raw => { try { const d = JSON.parse(raw); if (d) { state = { trip: clean.trip(d.trip) }; COLLS.forEach(c => { state[c] = tidy(c, d[c] || []); }); } } catch { /* start empty */ } };
   try { load(localStorage.getItem(KEY)); addEventListener('storage', e => { if (e.key === KEY) { load(e.newValue); onChange({ ...state }); } }); } catch { /* storage blocked */ }
-  const save = async () => { onChange({ ...state }); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { onError(e); } };
+  // Write first: when the browser refuses, the caller gets the error and nothing on screen pretends to be saved.
+  const save = async next => { localStorage.setItem(KEY, JSON.stringify(next)); state = next; onChange({ ...state }); };
   queueMicrotask(() => onChange({ ...state }));
   return {
     mode: 'local',
-    put(c, item) { state[c] = [...state[c].filter(x => x.id !== item.id), item]; return save(); },
-    del(c, id) { state[c] = state[c].filter(x => x.id !== id); return save(); },
-    setTrip(t) { state.trip = t; return save(); },
-    replaceAll(next) { state = { ...EMPTY(), ...next }; return save(); },
+    put: (c, item) => save({ ...state, [c]: [...state[c].filter(x => x.id !== item.id), item] }),
+    del: (c, id) => save({ ...state, [c]: state[c].filter(x => x.id !== id) }),
+    setTrip: t => save({ ...state, trip: t }),
+    replaceAll: next => save({ ...EMPTY(), ...next }),
   };
 }
 

@@ -1,10 +1,11 @@
 // Works out roughly where a place is from what people know about it: "10 min walk from Alona Beach, Tawala",
 // "2 km north of Moalboal", "between Loboc and Bilar". Pure: covered by test/locate.test.js.
 // Every answer is a circle, { lat, lng, km, why, by }: somewhere within `km` of the point. `by` is the known place it leans on.
-import { km, dist } from './logic.js';
+import { fold, km, dist } from './logic.js';
+import { isBohol } from './stays.js';
 
 const TOWN = 4, BARANGAY = 1.3; // usual radius in km, when the real shape is not at hand
-export const words = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)\.(\d)/g, '$1_$2').replace(/[^a-z0-9_]+/g, ' ').trim().split(' ').filter(Boolean);
+export const words = s => fold(s).replace(/(\d)\.(\d)/g, '$1_$2').replace(/[^a-z0-9_]+/g, ' ').trim().split(' ').filter(Boolean);
 // Tabunok or Tabunoc: names are matched with c and k treated alike.
 const sound = w => w.replace(/c(?!h)/g, 'k');
 export const bare = s => words(String(s).replace(/^(barangay|brgy\.?|bgy\.?)\s+/i, '').replace(/\s+city$/i, '')).join(' ');
@@ -60,7 +61,7 @@ function relate(text, e, r) {
  * size: (barangay) => its radius in km.
  */
 export function readClues(text, index, { near, size = () => BARANGAY } = {}) {
-  const t = words(text), heard = t.map(sound), found = [], isBohol = p => p.lat < 10.25 && p.lng > 123.68 && !(p.lat > 9.93 && p.lng < 123.72);
+  const t = words(text), heard = t.map(sound), found = [];
   const cebu = t.includes('cebu'), bohol = t.includes('bohol'), side = list => { const f = cebu === bohol ? list : list.filter(e => isBohol(e) === bohol); return f.length ? f : list; };
   for (let i = 0; i < t.length; i++) {
     const hits = (index.get(heard[i]) || []).filter(e => e.t.every((w, k) => heard[i + k] === w)); if (!hits.length) continue;

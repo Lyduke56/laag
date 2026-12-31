@@ -27,7 +27,7 @@ function toast(text, undo) {
   toastT = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 5000);
 }
 async function attempt(p) {
-  try { await p; return true; } catch (e) { console.error(e); toast('That did not save. If this is a shared trip, ask its owner for edit access, then try again.'); return false; }
+  try { await p; return true; } catch (e) { console.error(e); toast(app.store.mode === 'local' ? 'That did not save. This browser is out of space or blocks storage for this page.' : 'That did not save. If this is a shared trip, ask its owner for edit access, then try again.'); return false; }
 }
 
 /* ---------- drawing ---------- */

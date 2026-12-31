@@ -1,5 +1,5 @@
 // The map data and questions about it: what is here, what is this place called, is it in the region. No Leaflet, no DOM.
-import { hasPin, km } from './logic.js';
+import { fold, hasPin, km } from './logic.js';
 import { REGION, SPOTS } from './region.js';
 
 const json = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
@@ -12,9 +12,15 @@ export const loadData = () => data ||= Promise.all([json('data/land.json'), json
 const hole = r => Math.abs(r.reduce((n, [x, y], i) => { const [u, v] = r[(i + 1) % r.length]; return n + x * v - u * y; }, 0)) / 2;
 const mesh = (t, o) => topojson.mesh(t, o, (a, b) => a !== b).coordinates.map(flip);
 export const loadFine = () => fine ||= json('data/towns.json').then(t => ({ land: topojson.merge(t, t.objects.muni.geometries).coordinates.map(p => p.filter((r, i) => !i || hole(r) > .004).map(flip)), borders: mesh(t, t.objects.muni) }));
-export const loadBarangays = () => bgy ||= json('data/barangays.json').then(t => ({ borders: mesh(t, t.objects.bgy), list: topojson.feature(t, t.objects.bgy).features }));
+/** A barangay's outlines and the box around them. The box rules out nearly every barangay without tracing it. */
+const shape = f => {
+  const rings = (f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry?.coordinates || []).map(p => p[0].map(([x, y]) => [y, x]));
+  let s = 90, n = -90, w = 180, e = -180;
+  for (const r of rings) for (const [y, x] of r) { if (y < s) s = y; if (y > n) n = y; if (x < w) w = x; if (x > e) e = x; }
+  return { properties: f.properties, rings, s, n, w, e };
+};
+export const loadBarangays = () => bgy ||= json('data/barangays.json').then(t => ({ borders: mesh(t, t.objects.bgy), list: topojson.feature(t, t.objects.bgy).features.map(shape) }));
 
-const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 let index;
 /** The group's own places first, then landmarks, towns and barangays. Places near `near` beat far ones with the same name. */
 export async function searchPlaces(q, near, own = []) {
@@ -35,14 +41,13 @@ export async function inRegion(lat, lng) {
   if (region.some(p => inRing(p[0], lat, lng))) return true;
   return !rest.some(p => inRing(p[0], lat, lng)) && region.some(p => p[0].some(([y, x]) => Math.abs(y - lat) < .11 && Math.abs(x - lng) < .11));
 }
-const rings = f => (f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry?.coordinates || []).map(p => p[0].map(([x, y]) => [y, x]));
 /** The barangay a point falls in, as { n: name, m: town }, or null at sea. */
-export const barangayAt = async (lat, lng) => (await loadBarangays()).list.find(f => rings(f).some(r => inRing(r, lat, lng)))?.properties || null;
+export const barangayAt = async (lat, lng) => (await loadBarangays()).list.find(f => lat >= f.s && lat <= f.n && lng >= f.w && lng <= f.e && f.rings.some(r => inRing(r, lat, lng)))?.properties || null;
 /** "Lahug, Cebu City" for a point, or '' at sea. */
 export async function nameAt(lat, lng) { const p = await barangayAt(lat, lng); return p ? `${p.n}, ${p.m}` : ''; }
 /** Middle and rough radius (km) of every barangay, keyed "name|town". */
 let sizes;
 export const barangaySizes = () => sizes ||= loadBarangays().then(({ list }) => new Map(list.map(f => {
-  const r = rings(f).sort((a, b) => b.length - a.length)[0] || [], ys = r.map(p => p[0]), xs = r.map(p => p[1]), lat = (Math.min(...ys) + Math.max(...ys)) / 2, lng = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const r = [...f.rings].sort((a, b) => b.length - a.length)[0] || [], ys = r.map(p => p[0]), xs = r.map(p => p[1]), lat = (Math.min(...ys) + Math.max(...ys)) / 2, lng = (Math.min(...xs) + Math.max(...xs)) / 2;
   return [`${f.properties.n}|${f.properties.m}`, { name: f.properties.n, town: f.properties.m, lat, lng, r: Math.max(.25, km({ lat, lng }, { lat: Math.max(...ys), lng: Math.max(...xs) }) * .8) }];
 })));

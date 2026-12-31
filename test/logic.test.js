@@ -31,6 +31,9 @@ test('paying someone back settles up without counting as spending', () => {
   assert.deepEqual(X.settle(X.balances(people, e)), []);
   assert.equal(X.budget({ budget: 200 }, [], e).spent, 100);
 });
+test('votes from someone who left are not counted', () => {
+  assert.deepEqual(X.likes({ votes: ['a', 'gone', 'b'] }, [{ id: 'a' }, { id: 'b' }]), ['a', 'b']);
+});
 test('type is guessed from the title', () => {
   assert.deepEqual(['Lunch at Loboc', 'Ferry home', 'Check in', 'Sunset at Alona Beach', 'Meet Ana'].map(X.guessCat), ['food', 'travel', 'stay', 'sight', '']);
 });

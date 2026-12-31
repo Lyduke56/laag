@@ -98,7 +98,8 @@ export function rate(b, size, at = b) {
   const [lo, hi] = b.seen, [l, h] = range(hi / lo < 1.15 ? [lo * .9, hi * 1.3] : [lo, hi], b.size, size);
   return { lo: l, hi: h };
 }
-export const middle = r => round((r.lo + r.hi) / 2);
+/** One figure for a range. A price someone typed in is exact, so it is never rounded. */
+export const middle = r => r.lo === r.hi ? r.lo : round((r.lo + r.hi) / 2);
 
 /** Buildings near a point, nearest first. Widens the circle once if nothing is inside it. */
 export function near(p, size, radius, extra = []) {

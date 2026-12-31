@@ -3,6 +3,8 @@ export const CATS = {
   travel: 'Transport', stay: 'Place to stay', food: 'Food', sight: 'Sightseeing',
   activity: 'Activity', shop: 'Shopping', other: 'Other',
 };
+/** Lower case with accents removed, so "Osmena" finds "Osmeña". */
+export const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -114,6 +116,9 @@ export function budget(trip, stops, expenses) {
   for (const c of Object.values(cats)) { spent += c.spent; upcoming += c.upcoming; c.spent /= 100; c.upcoming /= 100; }
   return { total: +trip?.budget || 0, spent: spent / 100, upcoming: upcoming / 100, left: (cents(trip?.budget) - spent - upcoming) / 100, cats };
 }
+
+/** Votes on a place from people still in the group. Removing someone leaves their id behind in `votes`. */
+export const likes = (stay, people) => stay.votes.filter(id => people.some(p => p.id === id));
 
 /** Balance per person in centavos: positive is owed money. Leftover centavos go to the first people in the split. */
 export function balances(people, expenses) {

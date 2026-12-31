@@ -38,6 +38,13 @@ test('local: damaged saved data is cleaned on load, not trusted', async () => {
   assert.deepEqual(last().stops.map(s => [s.id, s.cost]), [['ok', 0]]); assert.deepEqual(last().spots, []);
 });
 
+test('local: when the browser refuses to save, the caller is told and nothing changes', async () => {
+  const { store, last } = await local({ trip, people: [{ id: 'a', name: 'Ana' }] });
+  localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  await assert.rejects(store.put('people', { id: 'b', name: 'Ben' })); await assert.rejects(store.del('people', 'a')); await assert.rejects(store.setTrip(null));
+  assert.equal(last().trip.name, 'T'); assert.deepEqual(last().people.map(p => p.id), ['a']);
+});
+
 async function shared() {
   const listen = {}, log = [], seen = [];
   const ref = path => ({ onSnapshot: f => { listen[path] = f; }, set: async v => { await tick(); log.push(['set', path, v]); }, delete: async () => { await tick(); log.push(['delete', path]); } });

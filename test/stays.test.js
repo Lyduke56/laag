@@ -15,6 +15,7 @@ test('every place falls back to an estimate', () => {
   assert.equal(Y.areaAt(at('Chocolate Hills')).name, 'Bohol'); assert.equal(Y.areaAt(at('Osmeña Peak')).name, 'Cebu province'); assert.equal(Y.areaAt(at('Kota Beach')).name, 'Bantayan Island');
 });
 test('bigger units cost more, in every building', () => { for (const b of Y.BUILDINGS) { const r = [0, 1, 2, 3].map(s => Y.rate(b, s)); assert.ok(r.every((x, i) => x.lo < x.hi && (!i || x.lo > r[i - 1].lo)), b.id); assert.ok(b.src.every(k => Y.source(k)?.[1].startsWith('https://')), b.id); } });
+test('a price someone typed in is kept to the peso', () => { for (const price of [20, 1234, 1999.5]) assert.equal(Y.middle(Y.rate({ price }, 1)), price); });
 test('group size picks a unit size', () => assert.deepEqual([1, 2, 4, 5, 9, 14].map(Y.sizeFor), [0, 0, 1, 2, 3, 3]));
 test('Sinulog weekend is flagged', () => {
   assert.equal(Y.sinulog('2027-01-15', 2), true); assert.equal(Y.sinulog('2027-01-17', 1), true);
