@@ -6,6 +6,7 @@ import { ConfirmForm, SettingsForm } from './menus';
 import { ExpenseForm } from './ExpenseForm';
 import { FoundForm } from './FoundForm';
 import { HomeCard, SpotCard } from './cards';
+import { InviteForm } from './InviteForm';
 import { PersonForm } from './PersonForm';
 import { PlaceForm } from './PlaceForm';
 import { StopForm } from './StopForm';
@@ -23,12 +24,13 @@ function Content({ form }: { form: Form }) {
     case 'where': return <WhereForm />;
     case 'home': return <HomeCard id={form.id} />;
     case 'spot': return <SpotCard place={form.place} spot={form.spot} />;
+    case 'invite': return <InviteForm />;
     case 'settings': return <SettingsForm />;
     case 'confirm': return <ConfirmForm {...form} />;
   }
 }
 /** Dialogs with nothing to lose close when the backdrop is tapped. */
-const LIGHT: Form['kind'][] = ['settings', 'confirm', 'home', 'spot'];
+const LIGHT: Form['kind'][] = ['settings', 'invite', 'confirm', 'home', 'spot'];
 
 export function Dialog() {
   const form = usePlanner(s => s.form), closing = usePlanner(s => s.closing), ownToast = usePlanner(s => !!s.toast?.inDialog), ref = useRef<HTMLDialogElement>(null), key = form?.key;

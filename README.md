@@ -17,8 +17,24 @@ npm run lint
 npm run typecheck
 ```
 
-Host it anywhere that runs Node. A static export would lose the online place lookup. The build downloads two fonts from
-Google and then serves them itself.
+The build downloads two fonts from Google and then serves them itself.
+
+### Set up sharing (Supabase)
+
+Without this, everything works but trips stay in each person's browser.
+
+1. Create a project at [supabase.com](https://supabase.com). Singapore is the closest region to Cebu.
+2. Under Authentication > Users, add **one** user for the whole group, with "Auto confirm" on. Use a long password: it is what
+   keeps strangers out. Do this before the next step.
+3. In the SQL editor, run the file in `supabase/migrations/` once. It lets in the accounts that exist at that moment, and no others.
+4. Under Authentication, in the sign-in settings, turn off new sign-ups. Nobody else needs an account.
+5. Copy `.env.example` to `.env.local` and fill in the project URL, the publishable key and that user's email. Never put the
+   password or the secret key there.
+
+### Deploy (Vercel)
+
+Import the repository, add the same three variables under Environment Variables, and deploy. The variables are built into the
+page, so deploy again after changing them. A static export would lose the online place lookup.
 
 ## What it does
 
@@ -45,7 +61,9 @@ turns off when the system asks for reduced motion.
 | `hooks/` | Dragging: the phone panel and calendar activities |
 | `lib/planner.ts`, `lib/actions.ts` | What is on screen, and everything a person can do |
 | `lib/selectors.ts` | Answers worked out from the trip; no changes made |
-| `lib/store/` | Where the trip is saved |
+| `lib/session.ts` | Which trip is open: this browser's or a shared one, and invite links |
+| `lib/store/` | Where the trip is saved: `local.ts` in the browser, `shared.ts` in the database through `supabase.ts` |
+| `supabase/migrations/` | The shared database: tables, access rules and the functions that save |
 | `lib/dates.ts`, `plan.ts`, `money.ts`, `ics.ts`, `clean.ts` | Dates, clashes, budget and settling up, calendar files, input cleaning |
 | `lib/stays.ts`, `stays-data.ts` | Buildings, area prices and the estimator |
 | `lib/geo.ts`, `region.ts` | Map data, region checks, landmarks |
@@ -65,8 +83,19 @@ page widths are the tokens at the top of `app/globals.css`. Dark mode is the sam
 
 ## Sharing between people
 
-The trip is saved **only in each person's browser**. A backup file moves it to another device. To share one trip, add a
-store with the members in `lib/store/types.ts`, plus sign-in and access rules.
+A trip starts in one person's browser. **Invite the group** moves it to the shared database and makes a link; everyone who
+opens the link sees and edits the same trip, live. A backup file also moves a trip between devices.
+
+- **One login for everybody.** Opening a link asks for the group password, once per device. Anyone with both can see and change
+  everything. The link's secret sits after the `#`, so it is never sent to the web server.
+- **What the login can do.** Create, open and change trips, through the functions in the migration. It cannot delete a shared
+  trip; to do that, delete its row in the `trips` table in the Supabase dashboard. "Leave" only takes a trip off one device.
+- **If the password gets out**, change it in the dashboard. Devices already signed in stay signed in until their sessions are
+  removed too. Anyone signed in could also change it, so share it only with people you trust.
+- **At the same time.** Only what someone changed is sent, and votes are saved one by one. If two people edit the same item,
+  the last save wins.
+- **No signal.** The last copy seen still opens. Changes need a connection, and say so when they did not save.
+- **Limits**: 200 shared trips, and 2,000 items in each.
 
 The version that shares trips on claude.ai is kept at the git tag `v0.6.0-static`.
 

@@ -3,8 +3,9 @@ import { useEffect, useLayoutEffect } from 'react';
 import { stepDay } from '@/lib/actions';
 import { isOpen, usePlanner } from '@/lib/planner';
 import { dayColor, resolve } from '@/lib/selectors';
-import { openLocalStore } from '@/lib/store/local';
+import { openSession, startSession } from '@/lib/session';
 import { Dialog } from './forms/Dialog';
+import { Password } from './forms/Password';
 import { TripMap } from './map/TripMap';
 import { MapControls } from './map/MapControls';
 import { Nav } from './Nav';
@@ -12,11 +13,7 @@ import { Sheet } from './Sheet';
 import { Toast } from './Toast';
 
 export default function Planner() {
-  useEffect(() => {
-    const store = openLocalStore(S => usePlanner.setState({ S }));
-    usePlanner.setState({ store });
-    return () => store.close();
-  }, []);
+  useEffect(startSession, []);
   useArrowKeys();
   const ready = usePlanner(s => !!s.S), toastInDialog = usePlanner(s => !!s.toast?.inDialog && !!s.form && !s.closing);
   return <>
@@ -24,10 +21,17 @@ export default function Planner() {
     <TripMap />
     <MapControls />
     <Nav />
-    {ready && <Sheet />}
+    {ready ? <Sheet /> : <Opening />}
     <Dialog />
     {!toastInDialog && <Toast />}
   </>;
+}
+
+/** Shown while a shared trip is on its way, or when it did not arrive. */
+function Opening() {
+  const stuck = usePlanner(s => s.stuck), locked = usePlanner(s => s.locked);
+  if (locked) return <main id="sheet"><div id="grab" /><header id="head"><h1>You&apos;re invited</h1><Password hint="Ask whoever sent you the link." onDone={openSession} /></header></main>;
+  return <main id="sheet"><div id="grab" /><header id="head"><h1>Group trip planner</h1><p role="status">{stuck || 'Opening your trip…'}</p>{stuck && <button type="button" className="small" onClick={() => void openSession()}>Try again</button>}</header></main>;
 }
 
 /** Tells the stylesheet which screen is open. It comes first, so everything after it can measure itself correctly. */

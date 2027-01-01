@@ -175,7 +175,7 @@ test('download a backup, delete the trip, restore it, export a calendar', async 
   [file] = await Promise.all([page.waitForEvent('download'), d.getByRole('button', { name: 'Download for a calendar app' }).click()]);
   expect(await readFile(await file.path(), 'utf8')).toContain('SUMMARY:Ferry to Tagbilaran');
   await d.getByRole('button', { name: 'Delete this trip' }).click(); await d.getByRole('button', { name: 'Delete trip' }).click();
-  await expect(page.getByRole('heading', { name: 'Where are we going?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mga dawg aha ta?' })).toBeVisible();
   // Restoring replaces a trip, so start another one first.
   await page.getByRole('button', { name: 'See a sample trip' }).click(); await settings();
   await d.locator('#file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') }); await expect(d.getByRole('alert')).toContainText('not a trip backup');

@@ -13,7 +13,7 @@ const PLACES = TOUR.map(([name, area, lat, lng, k]): Place => ({ name, area, lat
 export function Hero() {
   const dest = usePlanner(s => s.dest), [text, setText] = useState(''), [near, stop] = useTour();
   const pickPlace = (p: Place) => { stop(); choose(p); };
-  return <div className="hero" data-key="hero"><h1>Where are we going?</h1><p>Cebu and Bohol, planned together: the days, the map, the money and where to sleep.</p>
+  return <div className="hero" data-key="hero"><h1>Mga dawg aha ta?</h1><p>Cebu and Bohol, planned together: the days, the map, the money and where to sleep.</p>
     <div className="find"><label htmlFor="find" className="sr">Search a beach, town or barangay</label>
       <PlaceSearch id="find" value={text} onText={setText} onFocus={stop} placeholder="Search a beach, town or barangay"
         onPick={p => { const q = p.est ? { ...p, name: p.by ?? p.name, area: '' } : p; setText(q.name); (document.activeElement as HTMLElement | null)?.blur(); pickPlace(q); }} /></div>

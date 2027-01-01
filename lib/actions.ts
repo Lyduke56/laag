@@ -28,7 +28,7 @@ export const hideToast = () => { clearTimeout(toastTimer); set({ toast: null });
 export async function attempt(save: () => Promise<void>) {
   try { await save(); return true; } catch (e) {
     console.error(e);
-    notify(get().store?.mode === 'shared' ? 'That did not save. Check that you can edit this trip, then try again.' : 'That did not save. This browser is out of space or blocks storage for this page.');
+    notify(get().store?.mode === 'shared' ? 'That did not save. Check your connection, then try again.' : 'That did not save. This browser is out of space or blocks storage for this page.');
     return false;
   }
 }
@@ -137,7 +137,7 @@ export async function toggleSaved(id: string, el: Element) {
 export function toggleVote(stayId: string, who: string, el: Element) {
   const s = current().S.stays.find(x => x.id === stayId); if (!s) return;
   const on = s.votes.includes(who); if (!on) burst(el);
-  void put('stays', { ...s, votes: on ? s.votes.filter(v => v !== who) : [...s.votes, who] });
+  void attempt(() => current().store.vote(stayId, who, !on));
 }
 /** Adds a stay to the plan as an activity on the check-in day. */
 export async function planStay(id: string) {
@@ -172,6 +172,6 @@ export async function restore(file: File) {
   let next; try { next = cleanState(JSON.parse(await file.text())); } catch { return false; }
   if (!next.trip) return false;
   const saved = next;
-  openForm({ kind: 'confirm', title: `Restore "${next.trip.name}"?`, text: `The current trip is replaced with ${plural(next.stops.length, 'activity', 'activities')} and ${plural(next.expenses.length, 'expense')} from the backup.`, yes: 'Restore', run: async () => { await current().store.replaceAll(saved); reset(); } });
+  openForm({ kind: 'confirm', title: `Restore "${next.trip.name}"?`, text: `The current trip is replaced${get().store?.mode === 'shared' ? ' for everyone' : ''} with ${plural(next.stops.length, 'activity', 'activities')} and ${plural(next.expenses.length, 'expense')} from the backup.`, yes: 'Restore', run: async () => { await current().store.replaceAll(saved); reset(); } });
   return true;
 }

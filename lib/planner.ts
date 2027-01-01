@@ -18,6 +18,7 @@ export type Form =
   | { kind: 'home'; id: string }
   | { kind: 'where' }
   | { kind: 'settings' }
+  | { kind: 'invite' }
   | { kind: 'confirm'; title: string; text: string; yes: string; run: () => Promise<void> };
 export type Snap = 'peek' | 'half' | 'full';
 export type Notice = { key: number; text: string; undo?: () => Promise<void>; /** Raised by an open dialog, which covers the page and so shows it itself. */ inDialog: boolean };
@@ -26,6 +27,10 @@ type Planner = {
   store: Store | null;
   /** Null until the first load. */
   S: TripState | null;
+  /** Why no trip could be opened, or ''. */
+  stuck: string;
+  /** A shared trip is waiting for the group's password. */
+  locked: boolean;
   ui: Ui;
   /** The place chosen on the first screen, before there is a trip. */
   dest: Place | null;
@@ -39,7 +44,7 @@ type Planner = {
   hover: { id: string; on: 'map' | 'list' };
 };
 export const firstUi = (): Ui => ({ tab: 'plan', day: '', sel: '', cal: 'hours', stay: null });
-export const usePlanner = create<Planner>()(() => ({ store: null, S: null, ui: firstUi(), dest: null, form: null, closing: false, toast: null, snap: 'half', hover: { id: '', on: 'list' } }));
+export const usePlanner = create<Planner>()(() => ({ store: null, S: null, stuck: '', locked: false, ui: firstUi(), dest: null, form: null, closing: false, toast: null, snap: 'half', hover: { id: '', on: 'list' } }));
 
 export const isOpen = (S: TripState | null): S is OpenTrip => !!S?.trip;
 /** The open trip and the view of it, corrected for changes. Throws without a trip: callers only exist when there is one. */

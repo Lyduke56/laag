@@ -12,10 +12,10 @@ Written 31 December 2026 against version 0.6.0. File names below refer to that v
 | 3. Screens | Done. Text, position, size and style matched the old site on 10 screens, on desktop, phone and desktop dark mode |
 | 4. Map, forms and motion | Done; old files deleted |
 | 5. Online lookup | Done |
-| 5. Shared database, sign-in, live updates | **Not started.** Needs a choice of database and an account |
+| 5. Shared database, sign-in, live updates | Done with Supabase: one shared login, invite links and live updates, checked on the real project |
 
-Decisions taken: the claude.ai version is frozen at the tag, trips are saved in the browser for now, and the site needs a
-host that runs Node.
+Decisions taken: the claude.ai version is frozen at the tag, trips are saved in the browser until
+someone shares them through Supabase with an invite link, and the site is hosted on Vercel.
 
 The cost: on a simulated slow phone (processor slowed 4 times, local server, median of 4 runs) the first screen takes about
 2.6 s to appear, up from 1.8 s. Moving between tabs takes about as long as before.

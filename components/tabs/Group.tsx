@@ -3,6 +3,7 @@ import { short } from '@/lib/dates';
 import { balances, cash, settle } from '@/lib/money';
 import { personName } from '@/lib/selectors';
 import type { OpenTrip } from '@/lib/types';
+import { canShare } from '@/lib/store/supabase';
 import { Avatar, Icon, Sticker } from '../art';
 import { Bar } from '../Tally';
 import type { TabProps } from '../Sheet';
@@ -14,7 +15,7 @@ export function Group({ S }: TabProps) {
 type Props = { S: OpenTrip; bal: Record<string, number> };
 function People({ S, bal }: Props) {
   const max = Math.max(1, ...Object.values(bal).map(Math.abs));
-  return <section data-key="g1"><div className="bar"><h2>The group</h2><button type="button" className="small" onClick={() => openForm({ kind: 'person', item: {} })}><Icon name="plus" size={17} />Add person</button></div>
+  return <section data-key="g1"><div className="bar"><h2>The group</h2>{canShare && <button type="button" className="small" onClick={() => openForm({ kind: 'invite' })}><Icon name="users" size={17} />Invite</button>}<button type="button" className="small" aria-label="Add person" onClick={() => openForm({ kind: 'person', item: {} })}><Icon name="plus" size={17} />Add</button></div>
     {S.people.length ? <ul className="rows people">{S.people.map(p => { const v = bal[p.id]; return <li key={p.id} data-key={`p-${p.id}`}><button type="button" onClick={() => openForm({ kind: 'person', item: p })}><Avatar S={S} id={p.id} className="big" /><span className="txt"><strong>{p.name}</strong><span className="bal" aria-hidden><Bar id={`bal-${p.id}`} className={v < 0 ? 'neg' : 'pos'} percent={Math.abs(v) / max * 50} /></span></span><span className="amt"><small>{v > 0 ? 'gets back' : v < 0 ? 'owes' : 'all square'}</small>{v ? cash(Math.abs(v) / 100) : ''}</span></button></li>; })}</ul>
       : <div className="nothing"><Sticker name="jeep" size={96} /><p>Add everyone who is coming. Costs are split between them.</p></div>}</section>;
 }
