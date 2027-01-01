@@ -21,7 +21,7 @@ export type Expense = {
 };
 /** A place the group added to the map. It always has a pin. */
 export type Spot = Point & { id: string; name: string; place: string; km: number; url: string; notes: string };
-/** A saved place to stay. `ref` points at a building in stays.ts; without it, someone typed this one in. */
+/** A place to stay that was saved when the app still searched for them. New ones are activities of the kind 'stay'. */
 export type Stay = MaybePoint & {
   id: string; ref: string; name: string; url: string; price: number; place: string; km: number; kind: StayKind; votes: string[];
 };
@@ -33,11 +33,6 @@ export type TripState = { trip: Trip | null } & { [C in CollectionName]: Collect
 export type OpenTrip = TripState & { trip: Trip };
 
 export type Tab = 'plan' | 'calendar' | 'stays' | 'budget' | 'group';
-export type StayFilter = 'all' | StayKind | 'cheap' | 'air' | 'saved';
-/** A search for somewhere to sleep. */
-export type StayQuery = Point & {
-  name: string; area: string; in: string; nights: number; guests: number; size: number; radius: number; kind: StayFilter;
-};
 /** An answer from place search. `km` marks an estimate; `est` one made from the words alone; `own` the group's places. */
 export type Place = Point & {
   name: string; area: string; k?: string; km?: number; own?: boolean; est?: boolean; by?: string; url?: string; note?: string;

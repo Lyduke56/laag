@@ -35,6 +35,8 @@ export const long = (d: string) => fmt(d, { weekday: 'long', month: 'long', day:
 export const weekday = (d: string) => fmt(d, { weekday: 'short' });
 /** "3:00 PM" */
 export const clock = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${p2(m)} ${h < 12 ? 'AM' : 'PM'}`; };
+/** "8:00 to 10:00 AM", or "11:30 AM to 1:00 PM" */
+export const hours = (a: string, b: string) => `${clock(a).slice(0, clock(a).slice(-2) === clock(b).slice(-2) ? -3 : undefined)} to ${clock(b)}`;
 export const monthName = (ym: string) => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
 
 /** The dates of a trip in words, and how far off it is. */

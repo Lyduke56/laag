@@ -6,7 +6,7 @@ import type { Tab } from '@/lib/types';
 import { Icon } from './art';
 
 const TABS: [Tab, IconName, string][] = [['plan', 'map', 'Plan'], ['calendar', 'calendar-days', 'Calendar'], ['stays', 'house', 'Stays'], ['budget', 'wallet', 'Budget'], ['group', 'users', 'Group']];
-const ADDS: Partial<Record<Tab, string>> = { budget: 'Log expense', group: 'Add person', stays: 'Add place' };
+const ADDS: Partial<Record<Tab, string>> = { budget: 'Log expense', group: 'Add person', stays: 'Add a place to stay' };
 
 export function Nav() {
   const open = usePlanner(s => isOpen(s.S)), tab = usePlanner(s => s.ui.tab), nav = useRef<HTMLElement>(null), glide = useRef<HTMLElement>(null);

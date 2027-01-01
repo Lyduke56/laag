@@ -4,14 +4,12 @@ import { usePlanner, type Form } from '@/lib/planner';
 import { Toast } from '../Toast';
 import { ConfirmForm, SettingsForm } from './menus';
 import { ExpenseForm } from './ExpenseForm';
-import { FoundForm } from './FoundForm';
-import { HomeCard, SpotCard } from './cards';
+import { SpotCard } from './cards';
 import { InviteForm } from './InviteForm';
 import { PersonForm } from './PersonForm';
 import { PlaceForm } from './PlaceForm';
 import { StopForm } from './StopForm';
 import { TripForm } from './TripForm';
-import { WhereForm } from './WhereForm';
 
 function Content({ form }: { form: Form }) {
   switch (form.kind) {
@@ -19,10 +17,7 @@ function Content({ form }: { form: Form }) {
     case 'stop': return <StopForm item={form.item} guess={form.guess} />;
     case 'expense': return <ExpenseForm item={form.item} />;
     case 'person': return <PersonForm item={form.item} />;
-    case 'found': return <FoundForm item={form.item} />;
     case 'place': return <PlaceForm item={form.item} />;
-    case 'where': return <WhereForm />;
-    case 'home': return <HomeCard id={form.id} />;
     case 'spot': return <SpotCard place={form.place} spot={form.spot} />;
     case 'invite': return <InviteForm />;
     case 'settings': return <SettingsForm />;
@@ -30,7 +25,7 @@ function Content({ form }: { form: Form }) {
   }
 }
 /** Dialogs with nothing to lose close when the backdrop is tapped. */
-const LIGHT: Form['kind'][] = ['settings', 'invite', 'confirm', 'home', 'spot'];
+const LIGHT: Form['kind'][] = ['settings', 'invite', 'confirm', 'spot'];
 
 export function Dialog() {
   const form = usePlanner(s => s.form), closing = usePlanner(s => s.closing), ownToast = usePlanner(s => !!s.toast?.inDialog), ref = useRef<HTMLDialogElement>(null), key = form?.key;

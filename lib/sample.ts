@@ -21,7 +21,6 @@ export function sampleTrip(start: string): OpenTrip {
       S('s10', 2, '15:00', '17:00', 'Ferry home', 'travel', 'Tagbilaran City port', 9.6478, 123.8490, 0, true, 'Round trip, already in the first fare.'),
     ],
     expenses: [E('e1', 'Ferry tickets', 'travel', 3200, 0, 'p1', 's1'), E('e2', 'Snacks and water', 'food', 800, 0, 'p2'), E('e3', 'Van down payment', 'travel', 1500, 0, 'p3', 's2', true)],
-    // No place to sleep yet, on purpose: the Stays tab picks it up from here.
-    stays: [{ id: 'b-oceancrest', ref: 'oceancrest', name: 'Royal Oceancrest Panglao 1', url: '', price: 0, place: 'Dauis, Panglao Island', lat: 9.59, lng: 123.8245, km: 0, kind: 'beach', votes: ['p1', 'p3'] }],
+    stays: [],
   };
 }

@@ -1,11 +1,12 @@
-// The big map: routes, numbered pins, price tags and the group's own places, on top of baseMap.
+// The big map: routes, numbered pins and the group's own places, on top of baseMap.
 import L from 'leaflet';
 import { landmarkArt, MINE } from '@/lib/art';
 import type { LatLng } from '@/lib/geo';
 import { calm } from '@/lib/motion';
 import { hasPin, km } from '@/lib/places';
 import { HOME } from '@/lib/region';
-import type { MaybePoint, Place, Point, Spot, Stop } from '@/lib/types';
+import type { Frame } from '@/lib/selectors';
+import type { Place, Point, Spot, Stop } from '@/lib/types';
 import { baseMap, html, overlaps, pointIcon, Raw, ring, type Box } from './baseMap';
 
 type PathInternals = L.Polyline & { _map: L.Map; _renderer: { _setPath(layer: L.Path, d: string): void } };
@@ -24,12 +25,10 @@ class Bow extends L.Polyline {
 
 export type MapStop = Pick<Stop, 'id' | 'title' | 'lat' | 'lng' | 'km'>;
 export type DayGroup = { color: string; active: boolean; stops: MapStop[] };
-export type PriceTag = Point & { id: string; name: string; tag: string; saved: boolean };
 type Options = {
   /** Room the panel takes, as [left, bottom] in pixels. */
   room: () => [number, number];
   onPick: (stopId: string) => void;
-  onHome: (id: string) => void;
   onSpot: (p: Place) => void;
   onOwn: (s: Spot) => void;
   onHover: (id: string) => void;
@@ -40,15 +39,12 @@ const SEAS: [name: string, lat: number, lng: number, turn: number][] = [['Tañon
 const BOATS: LatLng[] = [[10.1, 123.94], [10.62, 124.17], [9.4, 123.98], [10.88, 123.6]];
 const ownNiche = new Raw(`<span class="niche own" aria-hidden="true"><svg viewBox="0 0 24 24">${MINE}</svg></span>`);
 const boat = new Raw(`<svg class="plainart" width="24" height="24" viewBox="0 0 64 64" aria-hidden="true">${landmarkArt('boat')?.svg}</svg>`);
-const pinned = (g: DayGroup) => g.stops.filter(hasPin);
 
-export function tripMap(el: HTMLElement, { room, onPick, onHome, onSpot, onOwn, onHover }: Options) {
+export function tripMap(el: HTMLElement, { room, onPick, onSpot, onOwn, onHover }: Options) {
   /** What names keep clear of. `wide` and `top` are pixels around the point. */
-  let pins: { at: LatLng; wide?: number; top?: number }[] = [], ownAt: LatLng[] = [];
-  let homes: { m: L.Marker }[] | null = null;
+  let pins: { at: LatLng; wide?: number; top?: number }[] = [], ownAt: { at: LatLng; name: string }[] = [];
   // What is drawn now, so the map only redraws when something visible changed and only moves when places did.
-  let drawn = '', drawnOwn = '', where = '', first = true, selected = '';
-  let around = () => {};
+  let drawn = '', drawnOwn = '', drawnSpots = '', where = '', first = true, selected = '';
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const pad = (): L.FitBoundsOptions => { const [left, bottom] = room(); return { paddingTopLeft: [left + 48, 60], paddingBottomRight: [56, bottom + 40] }; };
@@ -57,7 +53,7 @@ export function tripMap(el: HTMLElement, { room, onPick, onHome, onSpot, onOwn, 
     blocked: () => {
       const [left, bottom] = room(), { x, y } = map.getSize(), at = (p: LatLng) => map.latLngToContainerPoint(p);
       const out = pins.map((p): Box => { const c = at(p.at), w = p.wide || 20; return [c.x - w, c.y - (p.top || 52), c.x + w, c.y + (p.wide ? 26 : 4)]; });
-      for (const p of ownAt) { const c = at(p); out.push([c.x - 18, c.y - 40, c.x + 18, c.y + 24]); }
+      for (const p of ownAt) { const c = at(p.at), w = map.getZoom() >= 9.6 ? Math.max(18, p.name.length * 4) : 18; out.push([c.x - 18, c.y - 40, c.x + 18, c.y], [c.x - w, c.y, c.x + w, c.y + 24]); }
       if (left) out.push([0, 0, left, y]); if (bottom) out.push([0, y - bottom, x, y]); return out;
     },
   });
@@ -82,71 +78,44 @@ export function tripMap(el: HTMLElement, { room, onPick, onHome, onSpot, onOwn, 
   }
   const doubt = (s: Point & { km: number }, color: string, to: L.LayerGroup) => { if (s.km > .15) ring([s.lat, s.lng], s.km, color, { renderer: svg }).addTo(to); };
 
-  // Price tags that would overlap shrink to dots; the nearest places keep their price.
+  // Names of the group's places give way to each other.
   const tidy = () => {
-    // Names of the group's places give way to each other the same way.
-    const names: [x: number, y: number, half: number][] = [];
+    const used: Box[] = [];
     ours.eachLayer(m => {
       const e = m instanceof L.Marker ? m.getElement()?.querySelector<HTMLElement>('.ours b') : null; if (!e) return;
-      const c = map.latLngToContainerPoint((m as L.Marker).getLatLng()), w = (e.textContent ?? '').length * 4 + 6, hit = names.some(([x, y, v]) => Math.abs(x - c.x) < v + w && Math.abs(y - c.y) < 24);
-      e.hidden = hit; if (!hit) names.push([c.x, c.y, w]);
+      const c = map.latLngToContainerPoint((m as L.Marker).getLatLng()), w = (e.textContent ?? '').length * 4, box: Box = [c.x - w, c.y + 2, c.x + w, c.y + 22], hit = used.some(u => overlaps(box, u));
+      e.hidden = hit; if (!hit) used.push(box);
     });
-    if (!homes) return; const used: Box[] = [];
-    for (const { m } of homes) {
-      const c = map.latLngToContainerPoint(m.getLatLng()), box: Box = [c.x - 28, c.y - 33, c.x + 28, c.y - 2], hit = used.some(u => overlaps(box, u));
-      m.getElement()?.firstElementChild?.classList.toggle('mini', hit); if (!hit) used.push(box);
-    }
   };
   map.on('moveend', tidy);
 
   const mark = (id: string, cls: 'on' | 'hover') => { for (const p of el.querySelectorAll<HTMLElement>('[data-ids]')) p.classList.toggle(cls, !!id && !!p.dataset.ids?.split(' ').includes(id)); };
-  const fit = (spots: LatLng[], home?: Partial<MaybePoint> | null) => {
-    const to = !spots.length && hasPin(home) ? [[home.lat, home.lng] as LatLng] : spots;
-    base.fly(to.length ? to : HOME, { ...pad(), maxZoom: to.length > 1 ? 12.5 : 11 });
-  };
+  const fit = ({ at, zoom }: Frame) => base.fly(at.length ? at : HOME, { ...pad(), maxZoom: zoom });
 
   return {
     fit, mark, label: base.label, ready: base.ready,
     zoom: (by: 1 | -1) => { map.setZoom(map.getZoom() + by); },
-    /** Frames the last stay search. */
-    around: () => around(),
-    focus: (s: Point) => base.fly([[s.lat, s.lng]], { ...pad(), maxZoom: Math.max(12, Math.min(13.5, map.getZoom())), duration: .8 }),
+    focus: (s: Point) => base.fly([[s.lat, s.lng]], { ...pad(), maxZoom: Math.max(12, Math.min(14, map.getZoom())), duration: .8 }),
     destroy() { for (const t of timers) clearTimeout(t); base.destroy(); },
 
-    /** Price tags around a point, nearest first. `all` frames every tag instead of the circle. */
-    stays(at: Point, radius: number, list: PriceTag[], groups: DayGroup[], all: boolean) {
-      const next = JSON.stringify(['stays', at.lat, at.lng, radius, list.map(h => [h.id, h.tag, h.saved]), groups.map(g => g.stops.length)]); if (next === drawn) return;
-      const to = JSON.stringify([at.lat, at.lng, radius, all && list.length]), moved = to !== where; drawn = next; where = to; first = false;
-      layer.clearLayers();
-      for (const g of groups) {
-        route(pinned(g), g.color, false, 0);
-        for (const s of pinned(g)) L.marker([s.lat, s.lng], { interactive: false, keyboard: false, icon: pointIcon(html`<div class="spot dim" style="--c:${g.color};--i:0"></div>`) }).addTo(layer);
-      }
-      ring([at.lat, at.lng], radius, 'var(--brand)', { renderer: svg, weight: 1, fillOpacity: .035 }).addTo(layer);
-      L.marker([at.lat, at.lng], { interactive: false, zIndexOffset: 500, icon: pointIcon('<div class="here"></div>') }).addTo(layer);
-      homes = list.map((h, i) => ({ m: L.marker([h.lat, h.lng], { title: h.name, alt: h.name, zIndexOffset: 1500 - i, icon: pointIcon(html`<div class="tag" data-ids="${h.id}" style="--i:${i}">${new Raw(h.saved ? '<i></i>' : '')}<b>${h.tag}</b></div>`) }).on('click', () => onHome(h.id)).on('mouseover', () => onHover(h.id)).on('mouseout', () => onHover('')).addTo(layer) }));
-      pins = [{ at: [at.lat, at.lng] }, ...list.map(h => ({ at: [h.lat, h.lng] as LatLng, wide: 34, top: 40 }))];
-      // Frame the point and the places nearest to it, or the whole circle when there are few.
-      const d = radius / 111, spots = list.map((h): LatLng => [h.lat, h.lng]);
-      const box: LatLng[] = all && list.length ? spots : list.length > 2 ? [[at.lat, at.lng], ...spots.slice(0, 12)] : [[at.lat - d, at.lng - d], [at.lat + d, at.lng + d]];
-      around = () => base.fly(box, { ...pad(), maxZoom: 14 }); tidy();
-      if (moved) settled(() => around()); else base.label();
-    },
-    /** Places the group added. They show in every tab. */
-    own(list: Spot[]) {
-      const next = JSON.stringify(list); if (next === drawnOwn) return; drawnOwn = next;
-      ours.clearLayers(); ownAt = list.map(s => [s.lat, s.lng]);
-      list.forEach((s, i) => { doubt(s, 'var(--brand)', ours); L.marker([s.lat, s.lng], { title: s.name, alt: s.name, zIndexOffset: -300, icon: pointIcon(html`<div class="landmark ours" style="--i:${i}">${ownNiche}<b>${s.name}</b></div>`) }).on('click', () => onOwn(s)).addTo(ours); });
+    /** Places the group added, and where the trip goes when nothing else marks it. They show in every tab. */
+    own(list: Spot[], home: Place | null) {
+      const next = JSON.stringify([list, home]); if (next === drawnOwn) return; drawnOwn = next;
+      const put = (s: Point & { name: string }, i: number, open: () => void) => L.marker([s.lat, s.lng], { title: s.name, alt: s.name, zIndexOffset: -300, icon: pointIcon(html`<div class="landmark ours" style="--i:${i}">${ownNiche}<b>${s.name}</b></div>`) }).on('click', open).addTo(ours);
+      ours.clearLayers(); ownAt = [...list, ...home ? [home] : []].map(s => ({ at: [s.lat, s.lng], name: s.name }));
+      if (home) put(home, 0, () => onSpot(home));
+      list.forEach((s, i) => { doubt(s, 'var(--brand)', ours); put(s, i, () => onOwn(s)); });
       settled(() => { base.label(); tidy(); });
     },
-    /** The plan: one route per day, numbered pins for the open day and dots for the rest. */
-    show(groups: DayGroup[], sel: string, home: MaybePoint) {
-      homes = null; const next = JSON.stringify(['plan', groups]);
+    /** Whether landmarks are drawn, and the points that keep theirs when they are not. */
+    landmarks(every: boolean, at: Point[] = []) { const next = JSON.stringify([every, at]); if (next === drawnSpots) return; drawnSpots = next; base.landmarks(every, at); settled(base.label); },
+    /** The plan: one route per day, numbered pins for the open day and dots for the rest. Moves when the frame changes. */
+    show(groups: DayGroup[], sel: string, frame: Frame) {
+      const next = JSON.stringify(['plan', groups, frame]);
       if (next !== drawn) {
-        const active = groups.filter(g => g.active), many = active.length > 1, to = JSON.stringify(active.flatMap(g => g.stops.map(s => [s.lat, s.lng]))), moved = to !== where;
+        const active = groups.filter(g => g.active), many = active.length > 1, to = JSON.stringify(frame), moved = to !== where;
         drawn = next; where = to; layer.clearLayers(); pins = [];
-        const spots = active.flatMap(pinned).map((s): LatLng => [s.lat, s.lng]);
-        if (moved && !first) fit(spots, home);
+        if (moved && !first) fit(frame);
         const wait = !first && moved && !calm;
         let n = 0;
         for (const g of [...groups].sort((a, b) => +a.active - +b.active)) {
@@ -165,14 +134,14 @@ export function tripMap(el: HTMLElement, { room, onPick, onHome, onSpot, onOwn, 
             pins.push({ at: [s.lat, s.lng] }); if (g.active) n++;
           }
         }
-        if (first) { first = false; settled(() => fit(spots, home)); }
-        base.label();
+        if (first) { first = false; settled(() => fit(frame)); }
+        base.label(); tidy();
       }
       selected = sel; mark(sel, 'on');
     },
     /** One place with its name, or the whole region. */
     visit(p: Place | null) {
-      layer.clearLayers(); drawn = where = ''; homes = null; pins = p ? [{ at: [p.lat, p.lng], wide: 60, top: 60 }] : [];
+      layer.clearLayers(); drawn = where = ''; pins = p ? [{ at: [p.lat, p.lng], wide: 60, top: 60 }] : [];
       if (!p) return base.fly(HOME, pad());
       L.marker([p.lat, p.lng], { interactive: false, icon: pointIcon(html`<div class="beacon"><b>${p.name}</b></div>`) }).addTo(layer);
       base.fly([[p.lat - .22, p.lng - .22], [p.lat + .22, p.lng + .22]], { ...pad(), maxZoom: 10.5, duration: 1.9 });

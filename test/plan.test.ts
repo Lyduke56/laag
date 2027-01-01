@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { clean } from '@/lib/clean';
 import { addDays, isDate, tripDays } from '@/lib/dates';
 import { toICS } from '@/lib/ics';
-import { balances, budget, likes, settle } from '@/lib/money';
+import { balances, budget, settle } from '@/lib/money';
 import { parseLocation } from '@/lib/places';
 import { clashes, guessCat } from '@/lib/plan';
 import { sampleTrip } from '@/lib/sample';
@@ -38,9 +38,6 @@ test('paying someone back settles up without counting as spending', () => {
   const people = [{ id: 'a' }, { id: 'b' }], e = [paid({ amount: 100, payer: 'a', split: ['a', 'b'] }), paid({ amount: 50, payer: 'b', split: ['a'], transfer: true })];
   assert.deepEqual(settle(balances(people, e)), []);
   assert.equal(budget({ budget: 200 }, [], e).spent, 100);
-});
-test('votes from someone who left are not counted', () => {
-  assert.deepEqual(likes({ votes: ['a', 'gone', 'b'] }, [{ id: 'a' }, { id: 'b' }]), ['a', 'b']);
 });
 test('type is guessed from the title', () => {
   assert.deepEqual(['Lunch at Loboc', 'Ferry home', 'Check in', 'Sunset at Alona Beach', 'Meet Ana'].map(guessCat), ['food', 'travel', 'stay', 'sight', '']);

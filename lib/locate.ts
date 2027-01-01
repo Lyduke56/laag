@@ -4,8 +4,8 @@
 import type { NamedPlace } from './geo';
 import { dist, hasPin, km } from './places';
 import type { Landmark } from './region';
-import { isBohol } from './stays';
-import type { Building } from './stays-data';
+import type { Building } from './buildings';
+import { isBohol } from './region';
 import { fold } from './text';
 import type { MaybePoint, Point } from './types';
 

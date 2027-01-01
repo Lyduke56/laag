@@ -4,16 +4,15 @@ import { clock, iso, short, today } from './dates';
 import { saveFile } from './files';
 import { toICS } from './ics';
 import { cash, toPay, type Payment } from './money';
-import { beat, burst } from './motion';
+import { burst } from './motion';
 import { hasPin } from './places';
-import { current, firstUi, isOpen, mapHandle, usePlanner, type Form, type Snap } from './planner';
+import { MIN_PAGE, maxPage } from './panel';
+import { current, firstUi, isOpen, mapHandle, saveLandmarks, saveWidths, usePlanner, type Form, type Snap } from './planner';
 import { guessCat } from './plan';
 import { sampleTrip } from './sample';
-import { days, findHome, lastPin, nightsCharged, openNights, personName, placeText, savedStay, stayQuery, stayResults, stayTotal, type Ui } from './selectors';
-import { rate } from './stays';
-import { BUILDINGS } from './stays-data';
+import { days, frame, located, mapped, openNights, personName, placeText, type Ui } from './selectors';
 import { plural, uid } from './text';
-import type { CollectionName, Collections, Expense, Place, Spot, StayFilter, StayQuery, Stop, Tab } from './types';
+import type { CollectionName, Collections, Expense, MaybePoint, Place, Spot, Stop, Tab } from './types';
 
 const set = usePlanner.setState, get = usePlanner.getState;
 let key = 0, toastTimer: ReturnType<typeof setTimeout>, closeTimer: ReturnType<typeof setTimeout>;
@@ -39,10 +38,14 @@ const cleaned = <C extends CollectionName>(c: C, raw: Raw): Collections[C] => { 
 /* ---------- moving around ---------- */
 const setUi = (patch: Partial<Ui>) => set(s => ({ ui: { ...s.ui, ...patch } }));
 export const setSnap = (snap: Snap) => { if (snap !== get().snap) set({ snap }); };
+/** Sets how wide the panel is on one tab of a wide screen; null goes back to the usual width. */
+export function resizePanel(tab: Tab, width: number | null) {
+  const widths = { ...get().widths }; if (width === null) delete widths[tab]; else widths[tab] = Math.round(Math.max(MIN_PAGE, Math.min(maxPage(), width)));
+  set({ widths }); saveWidths(widths); if (tab === 'plan' || tab === 'stays') fitMap();
+}
 export function go(tab: Tab) {
-  const { S, ui } = current(), again = ui.tab === tab;
-  // Fix the search when the tab opens, so saving things does not move it.
-  setUi({ tab, ...(tab === 'stays' ? { stay: stayQuery(S, ui.stay) } : {}), ...(again && tab === 'plan' ? { day: 'all', sel: '' } : {}) });
+  const again = current().ui.tab === tab;
+  setUi({ tab, ...(again && tab === 'plan' ? { day: 'all', sel: '' } : {}) });
   setSnap(tab === 'plan' || tab === 'stays' ? 'half' : 'full');
 }
 export function goDay(day: string) { setUi({ tab: 'plan', day, sel: '' }); if (get().snap === 'full') setSnap('half'); }
@@ -62,13 +65,14 @@ export function pick(id: string) {
 }
 export const setCalendar = (cal: Ui['cal']) => setUi({ cal });
 export const hover = (id: string, on: 'map' | 'list') => { const h = get().hover; if (h.id !== id || h.on !== on) set({ hover: { id, on } }); };
-/** Shows the whole route, the stays, or the place being considered. */
+/** Shows the whole route, where the group sleeps, or the place being considered. */
 export function fitMap() {
   const map = mapHandle.current, { S, dest } = get(); if (!map) return;
   if (!isOpen(S)) return map.visit(dest);
-  const { ui } = current(); if (ui.tab === 'stays') return map.around();
-  map.fit(S.stops.filter(s => ui.day === 'all' || s.date === ui.day).filter(hasPin).map(s => [s.lat, s.lng]), S.trip);
+  map.fit(frame(S, mapped(S, current().ui)));
 }
+/** Shows or hides the landmarks the trip is not about, and remembers it on this device. */
+export function toggleLandmarks() { const { S, landmarks } = get(), on = !(landmarks ?? !(isOpen(S) && located(S))); set({ landmarks: on }); saveLandmarks(on); }
 
 /* ---------- dialogs ---------- */
 export function openForm(form: Form) { clearTimeout(closeTimer); set({ form: { ...form, key: ++key }, closing: false }); }
@@ -91,7 +95,7 @@ export const openSpot = (s: Spot) => openForm({ kind: 'spot', place: { name: s.n
 /** The round plus button adds whatever the open tab is about. */
 export function add() {
   const { tab } = current().ui;
-  if (tab === 'budget') newExpense(); else if (tab === 'group') openForm({ kind: 'person', item: {} }); else if (tab === 'stays') openForm({ kind: 'found', item: {} }); else newStop();
+  if (tab === 'budget') newExpense(); else if (tab === 'group') openForm({ kind: 'person', item: {} }); else if (tab === 'stays') newStop({ cat: 'stay', start: '14:00', date: openNights(current().S)[0] ?? current().S.trip.start }); else newStop();
 }
 
 /* ---------- items ---------- */
@@ -101,10 +105,13 @@ export async function remove<C extends CollectionName>(c: C, item: Collections[C
   const { store } = current();
   if (await attempt(() => store.del(c, item.id))) { closeForm(); notify(`Deleted ${name}`, () => store.put(c, item)); }
 }
+/** Opens a copy to change, such as the same breakfast on another day. */
+export const copyStop = (s: Stop) => newStop({ ...s, id: undefined, booked: false });
 export function toggleBooked(s: Stop, el: Element) { if (!s.booked) burst(el); void put('stops', { ...s, booked: !s.booked }); }
 export async function moveStop(s: Stop, to: Pick<Stop, 'date' | 'start' | 'end'>) {
   const { store } = current(), ok = await put('stops', { ...s, ...to });
-  if (ok) notify(`Moved to ${short(to.date)}, ${clock(to.start)}`, () => store.put('stops', s));
+  const ends = to.date === s.date && to.start === s.start;
+  if (ok) notify(ends ? `${s.title} now ends at ${clock(to.end)}` : `Moved to ${short(to.date)}${to.start && `, ${clock(to.start)}`}`, () => store.put('stops', s));
 }
 export async function payBack(p: Payment) {
   const { S, store } = current(), x = cleaned('expenses', { id: uid(), title: 'Paid back', amount: p.amount, date: today(), payer: p.from, split: [p.to], cat: 'other', transfer: true });
@@ -113,41 +120,16 @@ export async function payBack(p: Payment) {
 export const undoPayBack = (id: string) => attempt(() => current().store.del('expenses', id));
 
 /* ---------- places to stay ---------- */
-export function setStay(patch: Partial<StayQuery>) { const { S, ui } = current(); setUi({ stay: { ...stayQuery(S, ui.stay), ...patch } }); }
-export const filterStays = (kind: StayFilter) => setStay({ kind });
-/** Looks for somewhere to sleep on a night that has nowhere yet. */
-export function sleepOn(d: string) {
-  const { S } = current(), p = lastPin(S, d) || S.stops.find(hasPin), left = openNights(S).filter(x => x >= d).length || 1;
-  setStay({ in: d, nights: Math.min(left, 2), kind: 'all', ...(p && hasPin(p) ? { name: p.place || p.title, area: '', lat: p.lat, lng: p.lng } : {}) }); go('stays');
-}
-export function stayNear(p: Place) { setStay({ name: p.name, area: p.area, lat: p.lat, lng: p.lng, kind: 'all' }); closeForm(); go('stays'); }
-/** Widens the search to reach the next known place, or moves to it when it is far away. */
-export function widenStays() {
-  const { S, ui } = current(), { next } = stayResults(S, stayQuery(S, ui.stay)); if (!next) return;
-  if (next.away > 25) setStay({ name: next.area || next.name, area: '', lat: next.lat, lng: next.lng, radius: 5, kind: 'all' });
-  else setStay({ radius: [10, 25].find(r => r >= next.away) ?? 25, kind: 'all' });
-}
-export async function toggleSaved(id: string, el: Element) {
-  const { S, store } = current(), old = savedStay(S, id);
-  if (old) { if (await attempt(() => store.del('stays', old.id))) notify(`Removed ${old.name}`, () => store.put('stays', old)); return; }
-  const b = BUILDINGS.find(x => x.id === id); if (!b) return;
-  beat(el); burst(el);
-  if (await put('stays', cleaned('stays', { id: `b-${id}`, ref: id, name: b.name, place: b.area, lat: b.lat, lng: b.lng, kind: b.kind }))) notify(`Saved ${b.name} for the group`);
-}
-export function toggleVote(stayId: string, who: string, el: Element) {
-  const s = current().S.stays.find(x => x.id === stayId); if (!s) return;
-  const on = s.votes.includes(who); if (!on) burst(el);
-  void attempt(() => current().store.vote(stayId, who, !on));
-}
-/** Adds a stay to the plan as an activity on the check-in day. */
-export async function planStay(id: string) {
-  const { S, ui, store } = current(), b = findHome(S, id), q = stayQuery(S, ui.stay); if (!b) return;
-  const r = rate(b, q.size, hasPin(b) ? b : q), nights = plural(q.nights, 'night'), link = b.url ? ` ${b.url}` : '', times = nightsCharged(b, q);
-  const notes = b.own && b.price ? `${nights} at ${cash(b.price)} a night.${link}` : `Estimate for ${nights}: ${cash(r.lo * times)} to ${cash(r.hi * times)}. ${b.own ? `Ask for the real price.${link}` : 'Check the live price before booking.'}`;
-  const s = cleaned('stops', { id: uid(), title: `Check in: ${b.name}`, cat: 'stay', date: q.in, start: '14:00', place: b.own ? b.area : `${b.name}, ${b.area}`, lat: b.lat, lng: b.lng, km: b.km, cost: stayTotal({ ...b, ...r }, q), notes });
-  if (!await put('stops', s)) return;
-  closeForm(); if (get().snap === 'full') setSnap('half');
-  setUi({ tab: 'plan', day: days(S).includes(s.date) ? s.date : 'all', sel: s.id }); notify(`Added ${b.name} to ${short(s.date)}`, () => store.del('stops', s.id));
+/** Anything with a name that the group could sleep at. */
+export type Sleepable = MaybePoint & { name: string; place: string; km: number; price?: number; url?: string };
+const checkIn = (p: Sleepable, date: string): Partial<Stop> => ({ title: `Check in: ${p.name}`, cat: 'stay', date, start: '14:00', place: p.place || p.name, lat: p.lat, lng: p.lng, km: p.km });
+/** Opens the form for checking in to a place, so its time and cost can be added. */
+export const checkInTo = (p: Sleepable) => openForm({ kind: 'stop', item: checkIn(p, openNights(current().S)[0] ?? current().S.trip.start) });
+/** Puts a place to stay in the plan, from the first night that has none. */
+export async function stayAt(p: Sleepable) {
+  const { S, store } = current(), nights = openNights(S), date = nights[0] ?? S.trip.start;
+  const s = cleaned('stops', { ...checkIn(p, date), id: uid(), cost: (p.price ?? 0) * Math.max(1, nights.length), notes: p.url ?? '' });
+  if (await put('stops', s)) { closeForm(); notify(`Staying at ${p.name} from ${short(date)}`, () => store.del('stops', s.id)); }
 }
 export const planPlace = (p: Place) => newStop({ title: p.name, cat: guessCat(p.name) || 'sight', place: placeText(p).slice(0, 160), lat: p.lat, lng: p.lng, km: p.km ?? 0 });
 

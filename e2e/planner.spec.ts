@@ -125,30 +125,6 @@ test('a place outside the region is refused', async ({ page }) => {
   await expect(dialog(page).locator('#placehint')).toHaveText('That spot is outside Cebu and Bohol.');
 });
 
-test('search stays, save one, vote, and add it to the plan', async ({ page }) => {
-  await sample(page); await tab(page, 'Stays');
-  const card = page.locator('.card').first(), name = (await card.locator('strong').textContent())!;
-  await card.getByRole('button', { name: `Save ${name}` }).click(); await expect(toast(page)).toContainText(`Saved ${name}`);
-  await page.locator('.kinds').getByRole('button', { name: /^Saved/ }).click();
-  const saved = page.locator('.card', { hasText: name });
-  await saved.getByRole('button', { name: 'Ana likes it' }).click(); await expect(saved).toContainText('1 of 4 like it');
-  await saved.locator('.open').click(); await dialog(page).getByRole('button', { name: 'Add to plan' }).click();
-  await expect(stop(page, `Check in: ${name}`)).toHaveClass(/open/);
-});
-test('change where and when to stay', async ({ page }) => {
-  await sample(page); await tab(page, 'Stays'); await page.locator('.pill').click();
-  const d = dialog(page); await d.locator('#w-place').fill('Moalboal'); await d.locator('#found button').first().click();
-  for (let i = 0; i < 2; i++) await d.locator('.step').nth(1).getByRole('button', { name: 'More' }).click();
-  await expect(d.locator('#size-2')).toBeChecked(); await d.getByRole('button', { name: 'Show places' }).click();
-  await expect(page.locator('.pill')).toContainText('Moalboal'); await expect(page.locator('.pill')).toContainText('6 guests, 2 bedrooms');
-});
-test('add a place someone found, at its exact price', async ({ page }) => {
-  await sample(page); await tab(page, 'Stays'); await view(page).getByRole('button', { name: 'Add your own' }).click();
-  const d = dialog(page); await expect(d.locator('#y-usual')).toContainText('Left blank'); await d.locator('#y-name').fill('Blue studio'); await d.locator('#y-price').fill('1234'); await expect(d.locator('#y-usual')).toBeEmpty();
-  await d.getByRole('button', { name: 'Save for the group' }).click();
-  await expect(page.locator('.card', { hasText: 'Blue studio' })).toContainText('₱1,234 a night');
-});
-
 test('log an expense, settle up, and undo', async ({ page }) => {
   await sample(page); await tab(page, 'Budget');
   await view(page).getByRole('button', { name: 'Log expense' }).click(); const d = dialog(page);

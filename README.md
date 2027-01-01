@@ -39,17 +39,22 @@ page, so deploy again after changing them. A static export would lose the online
 ## What it does
 
 - **Plan**: one colour per day across the day strip, list and map; tap an activity to fly to it, mark it booked, open it in Google Maps or log a payment
-- **Calendar**: hours for every day side by side, with drag to move an activity to another time or day, plus a month view
-- **Stays**: search any beach, building or barangay; see the usual nightly price there, known condos and
-  apartments nearby with estimates, live Airbnb and Booking.com searches with your dates filled in, places the
-  group found themselves (spot and price estimated when unknown), and votes
+- **Calendar**: hours for every day side by side. Drag an activity to another time or day, pull its bottom edge to change
+  how long it takes, or drop one without a time onto an hour. There is a month view too
+- **Scheduling help**: the activity form offers the day's free time and warns about overlaps; the day plan lets you fill a gap
+  with one tap and points out when there may be too little time to travel (a rough guess from the distance)
+- **Stays**: where the group sleeps, with dates, nights, cost for each person and directions. A location you added that sounds
+  like a place to stay shows up by itself; one tap puts it in the plan and the budget
+- **Map**: opens on the trip's own place, down to the streets. Other landmarks stay hidden until you turn on
+  "Show other landmarks", which each device remembers
 - **Our places**: add somewhere that is on no map (a relative's house, a small resort) by describing it. The pin and a
   circle showing how sure it is follow your words as you type; look it up online, or tap the map to correct it
 - **Budget**: spent, planned and left; where the money goes; who paid what
 - **Group**: who owes whom, the fewest payments to settle up, and a Paid button to record them
 - **Export**: `.ics` for calendar apps, `.json` for backup and restore
 
-Phones get a bottom sheet you can drag to three heights; wider screens dock it beside the map. All motion
+Phones get a bottom sheet you can drag to three heights; wider screens dock it beside the map,
+where its edge can be dragged and each tab remembers its width. All motion
 turns off when the system asks for reduced motion.
 
 ## Layout
@@ -58,6 +63,7 @@ turns off when the system asks for reduced motion.
 |---|---|
 | `app/` | Page shell, stylesheet, and the lookup route in `api/lookup` |
 | `components/` | `Planner.tsx` is the root; `tabs/`, `forms/` and `map/` hold the screens, dialogs and Leaflet map |
+| `components/Edge.tsx` | The edge that resizes the panel on wide screens |
 | `hooks/` | Dragging: the phone panel and calendar activities |
 | `lib/planner.ts`, `lib/actions.ts` | What is on screen, and everything a person can do |
 | `lib/selectors.ts` | Answers worked out from the trip; no changes made |
@@ -65,7 +71,7 @@ turns off when the system asks for reduced motion.
 | `lib/store/` | Where the trip is saved: `local.ts` in the browser, `shared.ts` in the database through `supabase.ts` |
 | `supabase/migrations/` | The shared database: tables, access rules and the functions that save |
 | `lib/dates.ts`, `plan.ts`, `money.ts`, `ics.ts`, `clean.ts` | Dates, clashes, budget and settling up, calendar files, input cleaning |
-| `lib/stays.ts`, `stays-data.ts` | Buildings, area prices and the estimator |
+| `lib/buildings.ts` | Condos and apartments recognised in descriptions |
 | `lib/geo.ts`, `region.ts` | Map data, region checks, landmarks |
 | `lib/locate.ts`, `estimate.ts` | Reads a description into a spot and a radius |
 | `lib/lookup.ts`, `photon.ts` | Online lookup: the browser's half and the server's half |
@@ -101,7 +107,7 @@ The version that shares trips on claude.ai is kept at the git tag `v0.6.0-static
 
 ## Map
 
-OpenStreetMap streets appear from zoom level 12; follow their
+OpenStreetMap streets appear from zoom level 12 and replace the drawn islands, which stay when there is no connection; follow their
 [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Distances are straight lines, and the curved
 routes show the order of stops, not the road taken.
 
@@ -124,17 +130,6 @@ Any place field accepts a description. Three steps, each optional:
 3. **A tap on the map**, which always wins.
 
 `km` on a saved place is the radius of doubt; 0 means a person placed the pin.
-
-## Stay prices
-
-Airbnb and Booking.com have no open listing API, so nothing in the Stays tab is live. `lib/stays-data.ts` holds:
-
-- 39 buildings that public pages showed for short stays, each with the price seen and its source
-- typical prices for 22 areas, from AirROI and Airbtics
-- a scale for unit sizes, from AirROI's Cebu City averages
-
-All were read in December 2026. Update the numbers and `CHECKED` together. Building pins mark the street or
-barangay, checked against PSA boundaries, not the exact door. Cards use drawings, never photos.
 
 ## Data credits
 

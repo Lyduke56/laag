@@ -1,14 +1,13 @@
 import { Fragment } from 'react';
-import { clearSample, goDay, hover, logPayment, newStop, openForm, openSpot, pick, sleepOn, toggleBooked, toggleStop } from '@/lib/actions';
-import { clock, fmt, length, short, span, weekday, when } from '@/lib/dates';
+import { clearSample, copyStop, go, goDay, hover, logPayment, newStop, openForm, openSpot, pick, toggleBooked, toggleStop } from '@/lib/actions';
+import { clock, fmt, length, short, span, toClock, weekday, when } from '@/lib/dates';
 import type { IconName } from '@/lib/icons';
 import { cash, toPay } from '@/lib/money';
 import { directionsUrl, dist, hasPin, km, town } from '@/lib/places';
-import { byTime, CATS, clashes, dayStops } from '@/lib/plan';
+import { byTime, CATS, clashes, dayStops, rushed } from '@/lib/plan';
 import { usePlanner } from '@/lib/planner';
 import { REGION } from '@/lib/region';
-import { dayColor, days, lastPin, openNights } from '@/lib/selectors';
-import { areaRate, sizeFor } from '@/lib/stays';
+import { dayColor, days, openNights } from '@/lib/selectors';
 import { plural, words } from '@/lib/text';
 import type { Category, OpenTrip, Point, Stop } from '@/lib/types';
 import { CATEGORY_ICON, Home, Icon, Mine, Scene, vars } from '../art';
@@ -53,7 +52,7 @@ function Reminders({ S }: { S: OpenTrip }) {
   const ds = days(S), nights = openNights(S), outside = S.stops.filter(s => !ds.includes(s.date)), clash = ds.find(d => clashes(dayStops(S.stops, d)).size);
   const unpinned = S.stops.find(s => !hasPin(s)), unbooked = S.stops.filter(s => s.cost && !s.booked).sort(byTime), empty = ds.find(d => !S.stops.some(s => s.date === d));
   const items: ([IconName, string, () => void] | false | undefined)[] = [
-    nights.length > 0 && S.stops.length > 0 && ['moon', `Find a place for ${plural(nights.length, 'night')}`, () => sleepOn(nights[0])],
+    nights.length > 0 && S.stops.length > 0 && ['moon', `No place to stay for ${plural(nights.length, 'night')}`, () => go('stays')],
     outside.length > 0 && ['calendar-days', `${plural(outside.length, 'activity is', 'activities are')} outside the trip dates`, () => openForm({ kind: 'stop', item: outside[0] })],
     !!clash && ['triangle-alert', `Times overlap on ${short(clash)}`, () => goDay(clash)],
     !S.people.length && ['users', 'Add who is coming', () => openForm({ kind: 'person', item: {} })],
@@ -74,8 +73,8 @@ function Day({ S, date, sel }: { S: OpenTrip; date: string; sel: string }) {
     <div className="dayhead" data-key={`h-${date}`}><div><h2>{name}</h2><p>{list.length ? `${plural(list.length, 'activity', 'activities')}${sum ? `, ${cash(sum)} planned` : ''}` : 'Nothing planned yet'}</p></div>
       {list.filter(hasPin).length > 1 && <a className="small" href={directionsUrl(list)} target="_blank" rel="noopener"><Icon name="navigation" size={17} />Directions</a>}</div>
     {list.length ? <>
-      <ol className="line">{gaps(list).map(({ s, gap }, i) => <Fragment key={s.id}>
-        {gap && <li className="gap" data-key={`g-${s.id}`}>{gap}</li>}
+      <ol className="line">{gaps(list).map(({ s, gap, tight, free }, i) => <Fragment key={s.id}>
+        {gap && <li className={`gap${tight ? ' tight' : ''}`} data-key={`g-${s.id}`}>{free ? <button type="button" aria-label={`Add something from ${clock(toClock(free[0]))}. ${gap}`} onClick={() => newStop({ date, start: toClock(free[0]), end: toClock(Math.min(free[0] + 60, free[1])) })}>{gap}<Icon name="plus" size={17} /></button> : gap}{tight && <em><Icon name="triangle-alert" size={15} />May be too little time to get there</em>}</li>}
         <StopRow S={S} s={s} n={i + 1} open={sel === s.id} clash={clash.has(s.id)} />
       </Fragment>)}</ol>
       <SleepCard S={S} date={date} />
@@ -83,13 +82,15 @@ function Day({ S, date, sel }: { S: OpenTrip; date: string; sel: string }) {
     </> : <div className="starters" data-key={`st-${date}`}>{STARTERS.map(([title, cat, start, end]) => <button type="button" key={title} onClick={() => newStop({ cat, start, end }, true)}><Icon name={CATEGORY_ICON[cat]} size={22} /><span><strong>{title}</strong><small>{clock(start)}</small></span><Icon name="plus" size={18} /></button>)}</div>}
   </>;
 }
-/** How far and how long it is from each activity to the next. */
+/** What lies between each activity and the next: how far, how long, whether that is enough, and the free minutes that could be filled. */
 function gaps(list: Stop[]) {
-  let pin: Point | null = null, timed: Stop | null = null;
+  let prev: Stop | null = null, pin: Point | null = null, timed: Stop | null = null;
   return list.map(s => {
-    const far = pin && hasPin(s) ? km(pin, s) : 0; if (hasPin(s)) pin = s;
-    const free = timed && s.start ? span(s)[0] - span(timed)[1] : 0; if (s.start) timed = s;
-    return { s, gap: [far >= .1 && `${far < 10 ? far.toFixed(1) : Math.round(far)} km apart`, free >= 15 && `${length(free)} free`].filter(Boolean).join(', ') };
+    const far = pin && hasPin(s) ? km(pin, s) : 0, from = timed ? span(timed)[1] : 0, free = timed && s.start ? span(s)[0] - from : 0;
+    // A ride already covers its own distance, so nothing is said about the trip there.
+    const tight = !!prev && prev === timed && !!s.start && prev.cat !== 'travel' && s.cat !== 'travel' && hasPin(prev) && free >= 0 && rushed(far, free);
+    if (hasPin(s)) pin = s; if (s.start) timed = s; prev = s;
+    return { s, tight, free: free >= 30 ? [from, from + free] as const : null, gap: [far >= .1 && `${far < 10 ? far.toFixed(1) : Math.round(far)} km apart`, free >= 15 && `${length(free)} free`].filter(Boolean).join(', ') };
   });
 }
 function StopRow({ S, s, n, open, clash }: { S: OpenTrip; s: Stop; n: number; open: boolean; clash: boolean }) {
@@ -106,6 +107,7 @@ function StopRow({ S, s, n, open, clash }: { S: OpenTrip; s: Stop; n: number; op
       <div className="acts">
         <button type="button" className={`small${s.booked ? ' done' : ''}`} aria-pressed={s.booked} onClick={e => toggleBooked(s, e.currentTarget)}><Icon name="check" size={17} />{s.booked ? 'Booked' : 'Mark booked'}</button>
         <button type="button" className="small" onClick={() => openForm({ kind: 'stop', item: s })}><Icon name="pencil" size={17} />Edit</button>
+        <button type="button" className="small" onClick={() => copyStop(s)}><Icon name="plus" size={17} />Duplicate</button>
         {!!s.cost && toPay(s, S.expenses) > 0 && <button type="button" className="small" onClick={() => logPayment(s)}><Icon name="receipt" size={17} />Log payment</button>}
         {pinned && <a className="small" href={directionsUrl([s])} target="_blank" rel="noopener"><Icon name="navigation" size={17} />Open in Maps</a>}
       </div>
@@ -114,7 +116,6 @@ function StopRow({ S, s, n, open, clash }: { S: OpenTrip; s: Stop; n: number; op
 }
 /** Shown under a day that ends with nowhere to sleep. */
 function SleepCard({ S, date }: { S: OpenTrip; date: string }) {
-  const p = lastPin(S, date); if (!p || !openNights(S).includes(date)) return null;
-  const r = areaRate(p, sizeFor(S.people.length || 2));
-  return <button type="button" className="sleep" data-key="sleep" onClick={() => sleepOn(date)}><Home id={`night${date}`} kind="house" /><span className="txt"><strong>Sleep near {town(p) || p.title}</strong><small>About {cash(r.lo)} to {cash(r.hi)} a night</small></span><Icon name="chevron-right" /></button>;
+  if (!openNights(S).includes(date)) return null;
+  return <button type="button" className="sleep" data-key="sleep" onClick={() => go('stays')}><Home id={`night${date}`} kind="house" /><span className="txt"><strong>Where are you sleeping?</strong><small>No place to stay for this night yet</small></span><Icon name="chevron-right" /></button>;
 }

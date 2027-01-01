@@ -11,7 +11,8 @@ import { migrations, openDb, SUPABASE } from './support/db';
 let db: Awaited<ReturnType<typeof openDb>>, friend: string, eve: string, shared: Snapshot;
 beforeAll(async () => { db = await openDb(); friend = db.friend; eve = await db.user(); }, 30_000);
 afterAll(() => db.pg.close());
-const sample = sampleTrip('2027-02-05');
+// Trips from before still hold saved places with votes, and keep them.
+const sample = { ...sampleTrip('2027-02-05'), stays: [{ id: 'b-oceancrest', ref: 'oceancrest', name: 'Royal Oceancrest Panglao 1', url: '', price: 0, place: 'Dauis, Panglao Island', lat: 9.59, lng: 123.8245, km: 0, kind: 'beach' as const, votes: ['p1', 'p3'] }] };
 beforeEach(async () => { await db.pg.exec('delete from public.trips'); shared = await createTrip(db.backend(friend), sample); });
 
 function open(first: Snapshot, backend: Backend) {

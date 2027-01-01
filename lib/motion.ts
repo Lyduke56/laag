@@ -13,5 +13,3 @@ export function burst(el: Element) {
     p.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 14}px) rotate(${a * 90}deg) scale(.3)`, opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => p.remove();
   }
 }
-/** A quick beat, for a heart being tapped. */
-export const beat = (el: Element) => { if (!calm) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 380, easing: EASE }); };

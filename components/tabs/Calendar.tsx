@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { useCalendarDrag, type Lifted } from '@/hooks/useCalendarDrag';
 import { goDay, newStop, openForm, setCalendar } from '@/lib/actions';
-import { clock, monthName, toClock, today, weekday } from '@/lib/dates';
-import { dayStops, hourRange, lanes } from '@/lib/plan';
+import { clock, hours, mins, monthName, toClock, today, weekday } from '@/lib/dates';
+import { clashes, dayStops, hourRange, lanes } from '@/lib/plan';
 import { dayColor, days } from '@/lib/selectors';
 import type { OpenTrip, Stop } from '@/lib/types';
 import { vars } from '../art';
@@ -27,24 +27,30 @@ function Hours({ S }: { S: OpenTrip }) {
     const m = first * 60 + Math.max(0, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR * 2)) * 30;
     newStop({ date, start: toClock(m), end: toClock(m + 60) });
   };
+  const loose = ds.some(d => S.stops.some(s => s.date === d && !s.start)), held = lifted?.way === 'place' ? S.stops.find(s => s.id === lifted.id) : undefined;
   return <>
-    <p className="hint" data-key="hint">Drag an activity to move it. Tap an empty slot to add one.</p>
-    <div className="grid" data-key="grid" ref={grid} tabIndex={0} role="region" aria-label="Schedule by day and hour" style={vars({ n: ds.length })}>
-      <div className="gh hr" />{ds.map(d => <button type="button" className="gh" key={d} style={vars({ c: dayColor(S, d) })} onClick={() => goDay(d)}><small>{weekday(d)}</small><b>{+d.slice(8)}</b></button>)}
-      <div className="any hr">Any time</div>{ds.map(d => <div className="any" key={d}>{dayStops(S.stops, d).filter(s => !s.start).map(s => <Event key={s.id} S={S} s={s} />)}</div>)}
+    <p className="hint" data-key="hint">Drag to move, pull the bottom edge to change how long, or tap an empty slot to add.</p>
+    <div className="grid" data-key="grid" ref={grid} data-first={first} tabIndex={0} role="region" aria-label="Schedule by day and hour" style={vars({ n: ds.length })}>
+      <div className="gh hr" />{ds.map(d => <button type="button" className={`gh${d === today() ? ' now' : ''}`} key={d} style={vars({ c: dayColor(S, d) })} onClick={() => goDay(d)}><small>{weekday(d)}</small><b>{+d.slice(8)}</b></button>)}
+      {loose && <><div className="any hr">Any time</div>{ds.map(d => <div className="any" key={d}>{dayStops(S.stops, d).filter(s => !s.start).map(s => <Event key={s.id} S={S} s={s} away={held?.id === s.id} />)}
+        {held && lifted && !lifted.start && lifted.date === d && held.date !== d && <Event S={S} s={held} lifted={lifted} ghost />}</div>)}</>}
       <div className="hr hrs">{Array.from({ length: last - first }, (_, i) => <span key={i}>{(first + i) % 12 || 12} {(first + i) % 24 < 12 ? 'AM' : 'PM'}</span>)}</div>
-      {ds.map(d => <div className="col" key={d} data-col={d} style={{ height: (last - first) * HOUR }} onClick={e => addAt(e, d)}>
+      {ds.map(d => { const list = dayStops(S.stops, d), clash = clashes(list); return <div className="col" key={d} data-col={d} style={{ height: (last - first) * HOUR }} onClick={e => addAt(e, d)}>
         {d === today() && nowTop > 0 && <i className="nowline" style={{ top: nowTop }} />}
-        {lanes(dayStops(S.stops, d), 52).map(({ s, a, b, lane, of }) => <Event key={s.id} S={S} s={s} tight={b - a < 75} lifted={lifted?.id === s.id ? lifted : undefined}
-          style={{ top: (a - first * 60) * px, height: (Math.min(b, last * 60) - a) * px - 2, left: `${lane / of * 100}%`, width: `calc(${100 / of}% - 3px)` }} />)}
-      </div>)}
+        {lanes(list, 52).map(({ s, a, b, lane, of }) => { const mine = lifted?.id === s.id ? lifted : undefined, to = mine?.way === 'end' ? mins(mine.end) + (mins(mine.end) <= a ? 1440 : 0) : Math.min(b, last * 60); return <Event key={s.id} S={S} s={s} long={to - a} clash={clash.has(s.id)} lifted={mine}
+          style={{ top: (a - first * 60) * px, height: (to - a) * px - 2, left: `${lane / of * 100}%`, width: `calc(${100 / of}% - 3px)` }} />; })}
+        {held && lifted?.start && lifted.date === d && <Event S={S} s={held} long={60} lifted={lifted} ghost style={{ top: (mins(lifted.start) - first * 60) * px, height: HOUR - 2, left: 0, width: 'calc(100% - 3px)' }} />}
+      </div>; })}
     </div>
   </>;
 }
-function Event({ S, s, tight, style, lifted }: { S: OpenTrip; s: Stop; tight?: boolean; style?: React.CSSProperties; lifted?: Lifted }) {
-  const start = lifted?.start ?? s.start;
-  return <button type="button" className={`ev${tight ? ' tight' : ''}${lifted ? ' lift' : ''}`} data-key={`e-${s.id}`} data-stop={s.id} onClick={() => openForm({ kind: 'stop', item: s })}
-    style={vars({ c: dayColor(S, lifted?.date ?? s.date) }, { ...style, ...(lifted ? { transform: `translate(${lifted.x}px,${lifted.y}px) scale(1.03)` } : {}) })}><strong>{s.title}</strong><small>{start ? clock(start) : 'Any time'}</small></button>;
+type EventProps = { S: OpenTrip; s: Stop; /** Minutes it is tall. */ long?: number; clash?: boolean; style?: React.CSSProperties; lifted?: Lifted; /** Shows where an activity would land, while the real one waits. */ ghost?: boolean; away?: boolean };
+function Event({ S, s, long = 0, clash, style, lifted, ghost, away }: EventProps) {
+  const { start, end, date } = lifted ?? s, tight = long > 0 && long < 75, moved = lifted && !ghost && lifted.way === 'move';
+  const time = !start ? 'Any time' : end && (!tight || lifted) ? hours(start, end) : clock(start);
+  return <button type="button" className={['ev', tight && 'tight', lifted && 'lift', clash && 'clash', away && 'away'].filter(Boolean).join(' ')} data-key={ghost ? undefined : `e-${s.id}`} data-stop={ghost ? undefined : s.id} title={clash ? 'Overlaps another activity' : undefined}
+    onClick={() => openForm({ kind: 'stop', item: s })} style={vars({ c: dayColor(S, date) }, { ...style, ...(moved ? { transform: `translate(${lifted.x}px,${lifted.y}px) scale(1.03)` } : {}) })}>
+    <strong>{s.title}</strong>{(long > 0 || lifted) && <small>{time}</small>}{long >= 105 && s.place && <small className="at">{s.place}</small>}{long > 0 && !ghost && <i className="pull" aria-hidden />}</button>;
 }
 
 function Months({ S }: { S: OpenTrip }) {

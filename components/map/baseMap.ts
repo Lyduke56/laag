@@ -3,8 +3,9 @@ import L from 'leaflet';
 import { landmarkArt } from '@/lib/art';
 import { loadBarangays, loadData, loadFine, type LatLng, type NamedPlace } from '@/lib/geo';
 import { calm } from '@/lib/motion';
+import { km, SAME } from '@/lib/places';
 import { HOME, REGION, SPOTS } from '@/lib/region';
-import type { Place } from '@/lib/types';
+import type { Place, Point } from '@/lib/types';
 
 /** left, top, right, bottom in pixels on the map. */
 export type Box = [number, number, number, number];
@@ -45,12 +46,20 @@ export type BaseMap = ReturnType<typeof baseMap>;
 
 /** Sea, islands, stickers and names. */
 export function baseMap(el: HTMLElement, { blocked = () => [], labels = 24, onSpot }: Options = {}) {
-  let paint = readPaint(), flying = false, dead = false;
+  let paint = readPaint(), flying = false, dead = false, streets = false;
+  /** Whether every landmark is drawn, and the points whose own landmark is drawn either way. */
+  let all = true, keepers: Point[] = [];
   const map = L.map(el, { minZoom: 6.5, maxZoom: 19, zoomSnap: .25, zoomControl: false, attributionControl: false, zoomAnimation: !calm, fadeAnimation: !calm });
   map.fitBounds(HOME, { animate: false });
   L.control.attribution({ prefix: false, position: 'topright' }).addTo(map).addAttribution('© OpenStreetMap, NAMRIA/PSA via OCHA, GeoNames');
   map.on('moveend', () => { flying = false; el.classList.remove('flying'); });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { minZoom: 12, maxZoom: 19 }).addTo(map);
+  // Up close the drawn islands step aside for the streets, which lie under them. Without a connection they stay.
+  let good = 0, bad = 0;
+  const street = (on: boolean) => { if (dead || on === streets) return; streets = on; el.classList.toggle('streets', on); detail(); label(); };
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { minZoom: 12, maxZoom: 19 })
+    .on('loading', () => { good = bad = 0; }).on('tileload', () => { good++; }).on('tileerror', () => { bad++; })
+    .on('load', () => street(map.getZoom() >= 12 && good > bad)).addTo(map);
+  map.on('zoom', () => { if (map.getZoom() < 12) street(false); });
 
   // Fine lines that follow the coast, as on an engraved chart: each is a wide stroke with a narrower one of sea on top.
   class Sea extends L.Canvas {
@@ -76,7 +85,7 @@ export function baseMap(el: HTMLElement, { blocked = () => [], labels = 24, onSp
     const z = map.getZoom(), px = z < 8.6 ? 34 : z < 10 ? 42 : 50, named = z >= 9.6, b = map.getBounds(), keep = new Set<string>();
     el.style.setProperty('--stk', `${px}px`); el.classList.toggle('named', named); el.classList.toggle('distant', z < 8.3);
     for (const [name, area, lat, lng, k] of SPOTS) {
-      if (!k || !b.contains([lat, lng])) continue;
+      if (!k || !b.contains([lat, lng]) || (!all && !keepers.some(p => km(p, { lat, lng }) < SAME))) continue;
       const c = map.latLngToContainerPoint([lat, lng]), h = px * .64, w = named ? Math.max(h, name.length * 3.7) : px / 2 + 3, box: Box = [c.x - w, c.y - h, c.x + w, c.y + h + (named ? 16 : 0)];
       if (used.some(u => overlaps(box, u))) continue;
       used.push(box); keep.add(name);
@@ -89,7 +98,7 @@ export function baseMap(el: HTMLElement, { blocked = () => [], labels = 24, onSp
     names.clearLayers();
     const z = map.getZoom(), b = map.getBounds(), size = map.getSize(), used: Box[] = [...blocked(), [size.x - 250, 0, size.x, 26]];
     if (onSpot) stickers(used, onSpot);
-    if (z >= 12) return; // the streets carry their own names
+    if (streets) return; // they carry their own names
     let n = 0;
     for (const [name, , lat, lng, rank] of places) {
       if (n >= labels) break;
@@ -107,7 +116,7 @@ export function baseMap(el: HTMLElement, { blocked = () => [], labels = 24, onSp
   /** Swaps in town shapes and then barangay lines as the map comes closer. */
   const detail = () => {
     if (dead) return;
-    const z = map.getZoom(), up = z >= 8.8 && !flying, streets = z >= 12, down = z >= 11 && !flying && !streets;
+    const z = map.getZoom(), up = z >= 8.8 && !flying, down = z >= 11 && !flying && !streets;
     if (up && !parts.close) loadFine().then(d => { if (dead || parts.close) return; parts.close = island(d.land, 'near', 40, .6); parts.borders = line(d.borders, 1.4); detail(); }).catch(() => { /* the light coastline stays */ });
     if (down && !parts.lanes) loadBarangays().then(d => { if (dead || parts.lanes) return; parts.lanes = line(d.borders, .9); detail(); }).catch(() => { /* town lines stay */ });
     if (parts.close) { put(parts.close, up); put(parts.land, !up); put(parts.borders, up && !streets); }
@@ -139,7 +148,9 @@ export function baseMap(el: HTMLElement, { blocked = () => [], labels = 24, onSp
   const mo = new MutationObserver(theme); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', theme);
   const ro = new ResizeObserver(() => map.invalidateSize({ pan: false })); ro.observe(el);
-  return { map, ready, fly, label, isDead: () => dead, destroy() { dead = true; mo.disconnect(); ro.disconnect(); mq.removeEventListener('change', theme); map.remove(); } };
+  /** Shows every landmark, or only those at the points given. */
+  const landmarks = (every: boolean, at: Point[] = []) => { all = every; keepers = at; };
+  return { map, ready, fly, label, landmarks, isDead: () => dead, destroy() { dead = true; mo.disconnect(); ro.disconnect(); mq.removeEventListener('change', theme); map.remove(); } };
 }
 
 /** The pin under a place field, and an estimated pin's circle of doubt. */

@@ -1,6 +1,10 @@
 // Where the planner works. Region 7 (Central Visayas) is Cebu and Bohol; Siquijor and Negros Oriental
 // moved to the Negros Island Region in 2024. Positions were checked against PSA barangay boundaries.
+import type { Point } from './types';
+
 export const REGION = { name: 'Region 7', places: 'Cebu and Bohol', south: 9.38, west: 123.15, north: 11.5, east: 124.72 };
+/** Which side of the strait a point is on. */
+export const isBohol = (p: Point) => p.lat < 10.25 && p.lng > 123.68 && !(p.lat > 9.93 && p.lng < 123.72);
 /** The corners the map opens on. */
 export const HOME: [number, number][] = [[9.45, 123.28], [11.32, 124.62]];
 

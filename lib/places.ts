@@ -9,6 +9,8 @@ export function km(a: Point, b: Point) {
   const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2), y = Math.sin((b.lng - a.lng) * r / 2);
   return 12742 * Math.asin(Math.sqrt(x * x + Math.cos(a.lat * r) * Math.cos(b.lat * r) * y * y));
 }
+/** Places closer than this, in km, count as the same one. */
+export const SAME = .3;
 /** 0.34 -> "350 m", 2.04 -> "2 km". */
 export const dist = (k: number) => k < .975 ? `${Math.max(50, Math.round(k * 20) * 50)} m` : `${k < 10 ? k.toFixed(1).replace('.0', '') : Math.round(k)} km`;
 /** The first part of an address: "Panglao" from "Panglao, Bohol". */

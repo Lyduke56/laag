@@ -1,5 +1,5 @@
 import { isCategory } from './plan';
-import type { Category, Expense, Person, Stay, Stop, Trip } from './types';
+import type { Category, Expense, Person, Stop, Trip } from './types';
 
 export const cash = (n: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n);
 // Sums are done in whole centavos.
@@ -25,7 +25,6 @@ export function budget(trip: Pick<Trip, 'budget'> | null, stops: Pick<Stop, 'id'
 }
 
 /** Votes on a place from people still in the group. Removing someone leaves their id behind in `votes`. */
-export const likes = (stay: Pick<Stay, 'votes'>, people: Pick<Person, 'id'>[]) => stay.votes.filter(id => people.some(p => p.id === id));
 
 /** Balance per person in centavos: positive is owed money. Leftover centavos go to the first people in the split. */
 export function balances(people: Pick<Person, 'id'>[], expenses: Pick<Expense, 'amount' | 'payer' | 'split'>[]) {

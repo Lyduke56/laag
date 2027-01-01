@@ -5,7 +5,7 @@ import type { NamedPlace } from '@/lib/geo';
 import { buildIndex, readClues } from '@/lib/locate';
 import { dist, km } from '@/lib/places';
 import { SPOTS } from '@/lib/region';
-import { BUILDINGS } from '@/lib/stays-data';
+import { BUILDINGS } from '@/lib/buildings';
 import type { Point } from '@/lib/types';
 
 const places: NamedPlace[] = JSON.parse(readFileSync('public/data/places.json', 'utf8'));

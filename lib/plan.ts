@@ -1,5 +1,5 @@
 import { mins, span } from './dates';
-import type { Category, Stop } from './types';
+import type { Category, StayKind, Stop } from './types';
 
 export const CATS: Record<Category, string> = {
   travel: 'Transport', stay: 'Place to stay', food: 'Food', sight: 'Sightseeing', activity: 'Activity', shop: 'Shopping', other: 'Other',
@@ -19,6 +19,19 @@ export function clashes(stops: Pick<Stop, 'id' | 'start' | 'end'>[]) {
   }));
   return out;
 }
+
+/** The free stretches of a day in minutes, between 8 AM and 9 PM. Something without an end is taken to last an hour. */
+export function freeSlots(stops: Pick<Stop, 'start' | 'end'>[], min = 30, from = 480, to = 1260): [number, number][] {
+  const out: [number, number][] = []; let at = from;
+  for (const [a, b] of stops.filter(s => s.start).map(s => { const [a, b] = span(s); return [a, s.end ? b : a + 60]; }).sort((x, y) => x[0] - y[0])) {
+    if (Math.min(a, to) - at >= min) out.push([at, Math.min(a, to)]);
+    at = Math.max(at, b);
+  }
+  if (to - at >= min) out.push([at, to]);
+  return out;
+}
+/** Whether there is too little time to get from one place to the next: about 30 km/h on roads 40% longer than a straight line. */
+export const rushed = (km: number, free: number) => km >= 1 && km * 1.4 / 30 * 60 > free;
 
 export type Lane<T> = { s: T; a: number; b: number; lane: number; of: number };
 /** Side-by-side lanes for overlapping blocks. `min` is the shortest height in minutes. */
@@ -42,7 +55,7 @@ export function hourRange(stops: Stop[], days: string[]): [number, number] {
 
 const HINTS: [Category, RegExp][] = [
   ['food', /\b(breakfast|lunch|dinner|brunch|merienda|snacks?|eat|food|restaurant|caf[eé]|coffee|lechon|bbq|ihaw|drinks|kaon|kain)\b/],
-  ['stay', /\b(check.?in|check.?out|hotel|hostel|airbnb|resort|homestay|overnight|room|villa)\b/],
+  ['stay', /\b(check.?in|check.?out|hotel|hostel|airbnb|resort|homestay|overnight|room|villa|condo(minium)?|apartments?|apartelle|residences?|transient|inn|lodge|pension)\b/],
   ['travel', /\b(ferry|flight|fly|bus|van|jeep(ney)?|taxi|grab|drive|airport|port|pier|boat transfer|depart|arrive|arrival|departure|pick.?up|drop.?off|ride|motor|habal)\b/],
   ['shop', /\b(shop(ping)?|souvenirs?|pasalubong|market|mall|groceries|grocery)\b/],
   ['activity', /\b(swim(ming)?|snorkel(ing|ling)?|div(e|ing)|surf(ing)?|hik(e|ing)|trek(king)?|canyoneering|kayak(ing)?|island hopping|zipline|karaoke|videoke|games?|party)\b/],
@@ -50,3 +63,7 @@ const HINTS: [Category, RegExp][] = [
 ];
 /** Suggests a type from the words in a title; '' when nothing fits. */
 export const guessCat = (title: string): Category | '' => HINTS.find(([, re]) => re.test(title.toLowerCase()))?.[0] ?? '';
+/** Whether a place the group added sounds like somewhere to sleep, rather than somewhere to eat or see. */
+export const sleepable = (name: string) => { const c = guessCat(name); return c === 'stay' || (!c || c === 'sight') && /\b(house|home|balay|bahay)\b/i.test(name); };
+/** Which drawing suits a place to stay. */
+export const homeKind = (name: string): StayKind => /condo|tower|residence|suites/i.test(name) ? 'tower' : /beach|resort|sea/i.test(name) ? 'beach' : 'house';

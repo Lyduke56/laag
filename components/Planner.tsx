@@ -8,6 +8,7 @@ import { Dialog } from './forms/Dialog';
 import { Password } from './forms/Password';
 import { TripMap } from './map/TripMap';
 import { MapControls } from './map/MapControls';
+import { Edge } from './Edge';
 import { Nav } from './Nav';
 import { Sheet } from './Sheet';
 import { Toast } from './Toast';
@@ -15,13 +16,14 @@ import { Toast } from './Toast';
 export default function Planner() {
   useEffect(startSession, []);
   useArrowKeys();
-  const ready = usePlanner(s => !!s.S), toastInDialog = usePlanner(s => !!s.toast?.inDialog && !!s.form && !s.closing);
+  const ready = usePlanner(s => !!s.S), open = usePlanner(s => isOpen(s.S)), toastInDialog = usePlanner(s => !!s.toast?.inDialog && !!s.form && !s.closing);
   return <>
     <BodyState />
     <TripMap />
     <MapControls />
     <Nav />
     {ready ? <Sheet /> : <Opening />}
+    {open && <Edge />}
     <Dialog />
     {!toastInDialog && <Toast />}
   </>;
@@ -39,6 +41,8 @@ function BodyState() {
   const S = usePlanner(s => s.S), raw = usePlanner(s => s.ui), ui = isOpen(S) ? resolve(S, raw) : raw;
   const mode = !S ? 'loading' : S.trip ? 'trip' : 'empty', accent = isOpen(S) && ui.tab === 'plan' && ui.day !== 'all' ? dayColor(S, ui.day) : 'var(--brand)';
   useLayoutEffect(() => { document.body.dataset.mode = mode; document.body.dataset.tab = ui.tab; document.documentElement.style.setProperty('--accent', accent); }, [mode, ui.tab, accent]);
+  const width = usePlanner(s => isOpen(s.S) ? s.widths[ui.tab] : undefined);
+  useLayoutEffect(() => { if (width) document.body.style.setProperty('--page', `min(${width}px, calc(100vw - 90px))`); else document.body.style.removeProperty('--page'); }, [width]);
   return null;
 }
 
@@ -47,7 +51,7 @@ function useArrowKeys() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { S, ui, form } = usePlanner.getState();
-      if (!isOpen(S) || ui.tab !== 'plan' || form || (e.target instanceof Element && e.target.closest('input,#map'))) return;
+      if (!isOpen(S) || ui.tab !== 'plan' || form || (e.target instanceof Element && e.target.closest('input,#map,#edge'))) return;
       if ((e.key === 'ArrowRight' && stepDay(1)) || (e.key === 'ArrowLeft' && stepDay(-1))) e.preventDefault();
     };
     document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey);

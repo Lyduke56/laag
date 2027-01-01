@@ -2,7 +2,7 @@
 import { barangayAt, barangaySizes, inRegion, loadData } from './geo';
 import { buildIndex, readClues, type Clue, type Index } from './locate';
 import { SPOTS } from './region';
-import { BUILDINGS } from './stays-data';
+import { BUILDINGS } from './buildings';
 import type { MaybePoint } from './types';
 
 let index: Index | undefined;

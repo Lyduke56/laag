@@ -39,11 +39,5 @@ export const personLabel = (p: Person) => <><i>{initials(p.name)}</i>{p.name}</>
 export function PeopleChecks({ S, value, onChange, children }: { S: TripState; value: string[]; onChange: (ids: string[]) => void; children?: ReactNode }) {
   return <fieldset className="f"><legend>Split between</legend><div className="chips">{S.people.map(p => <label className="chip who" key={p.id} style={vars({ c: personColor(S, p.id) })}><input type="checkbox" name="split" id={`e-split-${p.id}`} checked={value.includes(p.id)} onChange={e => onChange(e.target.checked ? [...value, p.id] : value.filter(x => x !== p.id))} /><span>{personLabel(p)}</span></label>)}</div>{children}</fieldset>;
 }
-export function Stepper({ id, label, value, min, max, onChange }: { id: string; label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
-  const to = (n: number) => onChange(Math.max(min, Math.min(max, n)));
-  return <div className="step"><label htmlFor={id}>{label}</label><button type="button" className="round" aria-label="Fewer" onClick={() => to(value - 1)}><Icon name="minus" size={18} /></button>
-    <input id={id} type="number" inputMode="numeric" min={min} max={max} value={value || ''} required onChange={e => onChange(+e.target.value)} />
-    <button type="button" className="round" aria-label="More" onClick={() => to(value + 1)}><Icon name="plus" size={18} /></button></div>;
-}
 /** The value of a peso or number field from what is stored: nothing rather than 0. */
 export const amountText = (n?: number) => n ? String(n) : '';
